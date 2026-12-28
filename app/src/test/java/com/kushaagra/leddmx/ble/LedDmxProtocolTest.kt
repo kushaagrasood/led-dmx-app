@@ -72,9 +72,13 @@ class LedDmxProtocolTest {
 
     @Test
     fun playPauseAndDirectionFrames_matchSpec() {
+        assertEquals(0x00, LedDmxProtocol.PLAY_STATE_RESUME)
+        assertEquals(0x01, LedDmxProtocol.PLAY_STATE_PAUSE)
         assertHex("7B FF 06 00 FF FF FF FF BF", LedDmxProtocol.playPause(0))
         assertHex("7B FF 06 01 FF FF FF FF BF", LedDmxProtocol.playPause(1))
         assertHex("7B FF 06 FF FF FF FF FF BF", LedDmxProtocol.playPause(300))
+        assertHex("7B FF 06 00 FF FF FF FF BF", LedDmxProtocol.playPause(playing = true))
+        assertHex("7B FF 06 01 FF FF FF FF BF", LedDmxProtocol.playPause(playing = false))
 
         assertHex("7B FF 0D 00 FF FF FF FF BF", LedDmxProtocol.direction(false))
         assertHex("7B FF 0D 01 FF FF FF FF BF", LedDmxProtocol.direction(true))

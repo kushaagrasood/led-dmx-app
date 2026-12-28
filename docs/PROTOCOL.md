@@ -23,8 +23,8 @@ All standard frames start with `0x7B` (`123`) and end with `0xBF` (`191`). Timer
 | Dim / White | `7B FF 09 [B1] [val] FF FF FF BF` | `val` = `0..100`, `B1 = (val * 32) / 100` |
 | Built-in Mode | `7B FF 03 [idx] FF FF FF FF BF` | `idx` = mode index (`0..255`) |
 | Mode Speed | `7B FF 02 [spd] FF 00 FF FF BF` | `spd` = `0..100` |
-| Play / Pause | `7B FF 06 [state] FF FF FF FF BF` | Pause/resume running DMX pattern |
-| Direction | `7B FF 0D [dir] FF FF FF FF BF` | `0x00` forward, `0x01` reverse |
+| Play / Pause | `7B FF 06 [state] FF FF FF FF BF` | `0x01` = Pause, `0x00` = Play / Resume (verified on `LEDDMX-03-6BC8` hardware) |
+| Direction | `7B FF 0D [dir] FF FF FF FF BF` | `0x00` forward, `0x01` reverse (applies to custom DIY `0x0E` modes only; built-in `1..210` DMX patterns use separate Forward/Backward mode codes) |
 | Hardware Mic EQ | `7B FF 0B [mode] [ch] FF FF FF BF` | `mode` = `1..4`, `ch` = `0x00` (Voice) or `0x01` (Music) |
 | Mic Sensitivity | `7B FF 0C [sens] [ch] FF FF FF BF` | `sens` = `0..100`, `ch` = `0x00` (Voice) or `0x01` (Music) |
 | Chip Config (`SETPIX` + Sort) | `7B FF 05 04 [hi] [lo] [sort] FF BF` | `pix` = `1..1024` big-endian (`hi = pix >> 8`, `lo = pix & 0xFF`); `GRB` = `3` |

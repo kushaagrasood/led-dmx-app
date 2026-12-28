@@ -22,6 +22,8 @@ object LedDmxProtocol {
     const val MAX_PIXELS = 1024
     const val MIN_KELVIN = 2700
     const val MAX_KELVIN = 6500
+    const val PLAY_STATE_RESUME = 0x00
+    const val PLAY_STATE_PAUSE = 0x01
 
     private const val HEADER_STD = 0x7B
     private const val HEADER_TIMER = 0x8B
@@ -72,6 +74,9 @@ object LedDmxProtocol {
     fun playPause(state: Int): ByteArray = frame(
         HEADER_STD, FF, 0x06, state.coerceIn(0, 255), FF, FF, FF, FF, FOOTER
     )
+
+    fun playPause(playing: Boolean): ByteArray =
+        playPause(if (playing) PLAY_STATE_RESUME else PLAY_STATE_PAUSE)
 
     fun direction(reverse: Boolean): ByteArray = frame(
         HEADER_STD, FF, 0x0D, if (reverse) 0x01 else 0x00, FF, FF, FF, FF, FOOTER

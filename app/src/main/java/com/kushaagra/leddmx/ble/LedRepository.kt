@@ -450,9 +450,10 @@ class LedRepository private constructor(context: Context) {
         scope.launch {
             preferencesStore.setModePlaying(playing)
         }
-        // Verified in docs/reference/ModeFragment.java lines 1019-1034: 1 = Play/Resume, 0 = Pause.
+        // Verified on physical LEDDMX-03-6BC8 hardware: 0x01 = Pause, 0x00 = Play/Resume
+        // (supersedes stock ModeFragment.java UI assumption).
         enqueueCritical(
-            bytes = LedDmxProtocol.playPause(if (playing) 1 else 0),
+            bytes = LedDmxProtocol.playPause(playing),
             label = if (playing) "Mode Play" else "Mode Pause",
         )
     }

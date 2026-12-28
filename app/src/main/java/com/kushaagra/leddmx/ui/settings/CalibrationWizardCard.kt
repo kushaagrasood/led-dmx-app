@@ -60,9 +60,9 @@ import kotlin.math.roundToInt
 private const val DEFAULT_PIXEL_COUNT = 200
 private val DEFAULT_RGB_ORDER = RgbOrder.GRB
 
-private val TestRed = RgbColor(0xFF, 0x3B, 0x30)
-private val TestGreen = RgbColor(0x34, 0xC7, 0x59)
-private val TestBlue = RgbColor(0x00, 0x7A, 0xFF)
+private val TestRed = RgbColor(0xFF, 0x00, 0x00)
+private val TestGreen = RgbColor(0x00, 0xFF, 0x00)
+private val TestBlue = RgbColor(0x00, 0x00, 0xFF)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -313,11 +313,18 @@ fun CalibrationWizardCard(
 
             // R / G / B Test Swatches
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = "Channel Test Swatches",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "Channel Test Swatches",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = "Tap R, G, B — if strip color differs, pick the matching RGB order and apply.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -325,19 +332,19 @@ fun CalibrationWizardCard(
                     ChannelTestButton(
                         label = "Test R",
                         swatchColor = TestRed,
-                        onClick = { onTestColor(TestRed, "Test R (#FF3B30)") },
+                        onClick = { onTestColor(TestRed, "Test R (#FF0000)") },
                         modifier = Modifier.weight(1f),
                     )
                     ChannelTestButton(
                         label = "Test G",
                         swatchColor = TestGreen,
-                        onClick = { onTestColor(TestGreen, "Test G (#34C759)") },
+                        onClick = { onTestColor(TestGreen, "Test G (#00FF00)") },
                         modifier = Modifier.weight(1f),
                     )
                     ChannelTestButton(
                         label = "Test B",
                         swatchColor = TestBlue,
-                        onClick = { onTestColor(TestBlue, "Test B (#007AFF)") },
+                        onClick = { onTestColor(TestBlue, "Test B (#0000FF)") },
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -444,7 +451,12 @@ private fun ChannelTestButton(
                 modifier = Modifier
                     .size(12.dp)
                     .clip(CircleShape)
-                    .background(color),
+                    .background(color)
+                    .border(
+                        width = 0.75.dp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.28f),
+                        shape = CircleShape,
+                    ),
             )
             Spacer(modifier = Modifier.width(6.dp))
             Text(

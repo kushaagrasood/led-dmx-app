@@ -1,5 +1,10 @@
 package com.kushaagra.leddmx.ui.modes
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,7 +35,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarOutline
-import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -43,14 +48,20 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -77,7 +88,6 @@ fun ModesScreen(
     favoriteModeCodes: Set<Int>,
     modeSpeed: Int,
     brightness: Int,
-    isModeReverse: Boolean,
     isModePlaying: Boolean,
     onSearchQueryChange: (String) -> Unit,
     onSelectCategory: (ModeCategory?) -> Unit,
@@ -88,7 +98,6 @@ fun ModesScreen(
     onSpeedChangeFinished: (Int) -> Unit,
     onBrightnessChange: (Int) -> Unit,
     onBrightnessChangeFinished: (Int) -> Unit,
-    onToggleDirection: () -> Unit,
     onTogglePlayPause: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -96,6 +105,7 @@ fun ModesScreen(
         ModeCatalog.findByCode(activeModeCode)?.badgeLabel
             ?: if (activeModeCode == ModeCatalog.AUTO_MODE_CODE) "AUTO" else "#$activeModeCode"
     }
+    var isTuneExpanded by rememberSaveable { mutableStateOf(false) }
 
     Box(modifier = modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -213,7 +223,7 @@ fun ModesScreen(
                         .weight(1f)
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
-                        .padding(bottom = 244.dp),
+                        .padding(bottom = if (isTuneExpanded) 324.dp else 96.dp),
                     contentAlignment = Alignment.TopCenter,
                 ) {
                     EmptyModesCard(
@@ -235,7 +245,7 @@ fun ModesScreen(
                         start = 16.dp,
                         end = 16.dp,
                         top = 2.dp,
-                        bottom = 256.dp,
+                        bottom = if (isTuneExpanded) 324.dp else 96.dp,
                     ),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -256,34 +266,24 @@ fun ModesScreen(
             }
         }
 
-        // Subtle fade behind sticky bottom dock
-        Box(
+        // Compact floating 2-button pill + expandable Tune panel
+        ModesFloatingToolbar(
+            modeSpeed = modeSpeed,
+            brightness = brightness,
+            isModePlaying = isModePlaying,
+            isTuneExpanded = isTuneExpanded,
+            activeModeBadge = activeModeBadge,
+            onSpeedChange = onSpeedChange,
+            onSpeedChangeFinished = onSpeedChangeFinished,
+            onBrightnessChange = onBrightnessChange,
+            onBrightnessChangeFinished = onBrightnessChangeFinished,
+            onTogglePlayPause = onTogglePlayPause,
+            onToggleTune = { isTuneExpanded = !isTuneExpanded },
+            onDismissTune = { isTuneExpanded = false },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .background(
-                    Brush.verticalGradient(
-                        0f to Color.Transparent,
-                        0.28f to MaterialTheme.colorScheme.background.copy(alpha = 0.88f),
-                        1f to MaterialTheme.colorScheme.background,
-                    ),
-                )
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-        ) {
-            ModesStickyDock(
-                modeSpeed = modeSpeed,
-                brightness = brightness,
-                isModeReverse = isModeReverse,
-                isModePlaying = isModePlaying,
-                activeModeBadge = activeModeBadge,
-                onSpeedChange = onSpeedChange,
-                onSpeedChangeFinished = onSpeedChangeFinished,
-                onBrightnessChange = onBrightnessChange,
-                onBrightnessChangeFinished = onBrightnessChangeFinished,
-                onToggleDirection = onToggleDirection,
-                onTogglePlayPause = onTogglePlayPause,
-            )
-        }
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+        )
     }
 }
 
@@ -522,18 +522,20 @@ private fun EmptyModesCard(
 }
 
 @Composable
-private fun ModesStickyDock(
+private fun ModesFloatingToolbar(
     modeSpeed: Int,
     brightness: Int,
-    isModeReverse: Boolean,
     isModePlaying: Boolean,
+    isTuneExpanded: Boolean,
     activeModeBadge: String,
     onSpeedChange: (Int) -> Unit,
     onSpeedChangeFinished: (Int) -> Unit,
     onBrightnessChange: (Int) -> Unit,
     onBrightnessChangeFinished: (Int) -> Unit,
-    onToggleDirection: () -> Unit,
     onTogglePlayPause: () -> Unit,
+    onToggleTune: () -> Unit,
+    onDismissTune: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val clampedSpeed = modeSpeed.coerceIn(0, 100)
     val clampedBrightness = brightness.coerceIn(
@@ -541,117 +543,138 @@ private fun ModesStickyDock(
         LedDmxProtocol.MAX_BRIGHTNESS,
     )
 
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+        AnimatedVisibility(
+            visible = isTuneExpanded,
+            enter = expandVertically(expandFrom = Alignment.Bottom) + fadeIn(),
+            exit = shrinkVertically(shrinkTowards = Alignment.Bottom) + fadeOut(),
         ) {
-            CompactModeSlider(
-                label = "Speed",
-                value = clampedSpeed,
-                minValue = 0,
-                maxValue = 100,
-                activeColor = MaterialTheme.colorScheme.secondary,
-                contentDesc = "Mode speed, $clampedSpeed percent",
-                onValueChange = onSpeedChange,
-                onValueChangeFinished = onSpeedChangeFinished,
-            )
-
-            CompactModeSlider(
-                label = "Brightness",
-                value = clampedBrightness,
-                minValue = LedDmxProtocol.MIN_BRIGHTNESS,
-                maxValue = LedDmxProtocol.MAX_BRIGHTNESS,
-                activeColor = MaterialTheme.colorScheme.primary,
-                contentDesc = "Brightness, $clampedBrightness percent",
-                onValueChange = onBrightnessChange,
-                onValueChangeFinished = onBrightnessChangeFinished,
-            )
-
-            Spacer(modifier = Modifier.height(2.dp))
-
-            Row(
+            Surface(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                shadowElevation = 6.dp,
             ) {
-                Surface(
-                    onClick = onToggleDirection,
-                    modifier = Modifier.heightIn(min = 48.dp),
-                    shape = CircleShape,
-                    color = if (isModeReverse) {
-                        MaterialTheme.colorScheme.secondaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHighest
-                    },
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = if (isModeReverse) {
-                            MaterialTheme.colorScheme.secondary
-                        } else {
-                            MaterialTheme.colorScheme.outlineVariant
-                        },
-                    ),
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.SwapHoriz,
-                            contentDescription = null,
-                            tint = if (isModeReverse) {
-                                MaterialTheme.colorScheme.onSecondaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            },
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Text(
-                            text = if (isModeReverse) "Reverse" else "Forward",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = if (isModeReverse) {
-                                MaterialTheme.colorScheme.onSecondaryContainer
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            },
-                            maxLines = 1,
-                        )
-                    }
-                }
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        ) {
+                            Text(
+                                text = activeModeBadge,
+                                style = LedMonoStyles.monoSm,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                maxLines = 1,
+                            )
+                        }
 
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                ) {
-                    Text(
-                        text = activeModeBadge,
-                        style = LedMonoStyles.monoSm,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        maxLines = 1,
+                        Text(
+                            text = "Speed & Brightness",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+
+                        IconButton(
+                            onClick = onDismissTune,
+                            modifier = Modifier.size(48.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = "Close speed and brightness controls",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+
+                    CompactModeSlider(
+                        label = "Speed",
+                        value = clampedSpeed,
+                        minValue = 0,
+                        maxValue = 100,
+                        activeColor = MaterialTheme.colorScheme.secondary,
+                        contentDesc = "Mode speed, $clampedSpeed percent",
+                        onValueChange = onSpeedChange,
+                        onValueChangeFinished = onSpeedChangeFinished,
+                    )
+
+                    CompactModeSlider(
+                        label = "Brightness",
+                        value = clampedBrightness,
+                        minValue = LedDmxProtocol.MIN_BRIGHTNESS,
+                        maxValue = LedDmxProtocol.MAX_BRIGHTNESS,
+                        activeColor = MaterialTheme.colorScheme.primary,
+                        contentDesc = "Brightness, $clampedBrightness percent",
+                        onValueChange = onBrightnessChange,
+                        onValueChangeFinished = onBrightnessChangeFinished,
                     )
                 }
+            }
+        }
 
+        // Compact floating 2-button pill
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            shadowElevation = 6.dp,
+        ) {
+            Row(
+                modifier = Modifier.padding(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                val playContainerColor = if (isModePlaying) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHighest
+                }
+                val playContentColor = if (isModePlaying) {
+                    MaterialTheme.colorScheme.onPrimary
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                }
+
+                // Hardware polarity: 0x00 = Play/Resume, 0x01 = Pause (verified on LEDDMX-03-6BC8)
                 Surface(
                     onClick = onTogglePlayPause,
                     modifier = Modifier
-                        .size(48.dp)
+                        .heightIn(min = 48.dp)
                         .semantics {
+                            role = Role.Button
                             contentDescription = if (isModePlaying) "Pause mode" else "Play mode"
                         },
                     shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = playContainerColor,
+                    border = if (isModePlaying) {
+                        null
+                    } else {
+                        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    },
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        // Hardware polarity: 1 = Play (show Pause icon), 0 = Pause (show Play icon)
+                    Row(
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
                         Icon(
                             imageVector = if (isModePlaying) {
                                 Icons.Rounded.Pause
@@ -659,8 +682,74 @@ private fun ModesStickyDock(
                                 Icons.Rounded.PlayArrow
                             },
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(24.dp),
+                            tint = playContentColor,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Text(
+                            text = if (isModePlaying) "Pause" else "Play",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = playContentColor,
+                            maxLines = 1,
+                        )
+                    }
+                }
+
+                val tuneContainerColor = if (isTuneExpanded) {
+                    MaterialTheme.colorScheme.secondaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerHighest
+                }
+                val tuneContentColor = if (isTuneExpanded) {
+                    MaterialTheme.colorScheme.onSecondaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                }
+
+                Surface(
+                    onClick = onToggleTune,
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .semantics {
+                            role = Role.Button
+                            contentDescription = if (isTuneExpanded) {
+                                "Collapse speed and brightness controls"
+                            } else {
+                                "Expand speed and brightness controls"
+                            }
+                        },
+                    shape = CircleShape,
+                    color = tuneContainerColor,
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = if (isTuneExpanded) {
+                            MaterialTheme.colorScheme.secondary
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant
+                        },
+                    ),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Tune,
+                            contentDescription = null,
+                            tint = tuneContentColor,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Text(
+                            text = "Tune",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = tuneContentColor,
+                            maxLines = 1,
+                        )
+                        Text(
+                            text = activeModeBadge,
+                            style = LedMonoStyles.monoSm,
+                            color = tuneContentColor.copy(alpha = 0.85f),
+                            maxLines = 1,
                         )
                     }
                 }
@@ -823,7 +912,6 @@ private fun ModesScreenPreview() {
             favoriteModeCodes = setOf(ModeCatalog.AUTO_MODE_CODE, 198),
             modeSpeed = 68,
             brightness = 84,
-            isModeReverse = false,
             isModePlaying = true,
             onSearchQueryChange = {},
             onSelectCategory = {},
@@ -834,7 +922,6 @@ private fun ModesScreenPreview() {
             onSpeedChangeFinished = {},
             onBrightnessChange = {},
             onBrightnessChangeFinished = {},
-            onToggleDirection = {},
             onTogglePlayPause = {},
         )
     }

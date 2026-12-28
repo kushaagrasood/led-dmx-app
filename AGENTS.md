@@ -26,3 +26,8 @@ stock `LED LAMP` app.
 1. Run `./gradlew testDebugUnitTest` and confirm 100% pass.
 2. Run `./gradlew assembleDebug` and confirm zero compilation errors.
 3. Summarize exact files changed and any remaining TODOs.
+
+## Living Backlog (`docs/TODO.md`)
+1. Before drafting any milestone or task plan, read `docs/TODO.md` and propose any open `[ ]` items whose tag or touched files match the current task (wait for user approval before pulling in extra items).
+2. Never silently drop or forget open items; add newly discovered bugs/ideas to `docs/TODO.md` under the appropriate phase.
+3. After `./gradlew testDebugUnitTest assembleDebug` passes, mark completed items `[x]` in `docs/TODO.md` with a short completion note.

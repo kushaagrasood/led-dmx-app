@@ -246,7 +246,6 @@ private fun LedDmxApp(
                             favoriteModeCodes = uiState.favoriteModeCodes,
                             modeSpeed = uiState.preferences.modeSpeed,
                             brightness = uiState.preferences.brightness,
-                            isModeReverse = uiState.preferences.isModeReverse,
                             isModePlaying = uiState.preferences.isModePlaying,
                             onSearchQueryChange = viewModel::onModeSearchQueryChange,
                             onSelectCategory = viewModel::selectModeCategory,
@@ -257,7 +256,6 @@ private fun LedDmxApp(
                             onSpeedChangeFinished = viewModel::onModeSpeedChangeFinished,
                             onBrightnessChange = viewModel::onBrightnessChange,
                             onBrightnessChangeFinished = viewModel::onBrightnessChangeFinished,
-                            onToggleDirection = viewModel::toggleModeDirection,
                             onTogglePlayPause = viewModel::toggleModePlayPause,
                         )
 

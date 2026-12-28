@@ -6,7 +6,6 @@ import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -21,6 +20,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.BluetoothSearching
+import androidx.compose.material.icons.rounded.BluetoothConnected
+import androidx.compose.material.icons.rounded.BluetoothDisabled
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
@@ -38,6 +40,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -107,11 +110,11 @@ private fun BleStatusPill(
     val extended = LedDmxThemeTokens.extendedColors
     val colors = MaterialTheme.colorScheme
 
-    val (container, content, dotColor, label, borderColor, a11y) = when (connectionState) {
+    val (container, content, icon, label, borderColor, a11y) = when (connectionState) {
         is BleConnectionState.Connected -> StatusPillStyle(
             container = extended.bleOnlineContainer,
             content = extended.onBleOnlineContainer,
-            dotColor = extended.bleOnline,
+            icon = Icons.Rounded.BluetoothConnected,
             label = "BLE",
             borderColor = Color.Transparent,
             accessibilityLabel = "Bluetooth connected to ${connectionState.name}. Tap to manage devices.",
@@ -120,7 +123,7 @@ private fun BleStatusPill(
         is BleConnectionState.Connecting -> StatusPillStyle(
             container = extended.bleAmberContainer,
             content = extended.onBleAmberContainer,
-            dotColor = extended.bleAmber,
+            icon = Icons.AutoMirrored.Rounded.BluetoothSearching,
             label = "Connecting",
             borderColor = Color.Transparent,
             accessibilityLabel = "Connecting to ${connectionState.name}. Tap to view devices.",
@@ -129,7 +132,7 @@ private fun BleStatusPill(
         is BleConnectionState.Error -> StatusPillStyle(
             container = colors.errorContainer,
             content = colors.onErrorContainer,
-            dotColor = colors.error,
+            icon = Icons.Rounded.BluetoothDisabled,
             label = "Error",
             borderColor = Color.Transparent,
             accessibilityLabel = "Bluetooth error: ${connectionState.message}. Tap to reconnect.",
@@ -138,7 +141,7 @@ private fun BleStatusPill(
         BleConnectionState.Disconnected -> StatusPillStyle(
             container = colors.surfaceContainerHigh,
             content = colors.onSurfaceVariant,
-            dotColor = colors.outline,
+            icon = Icons.Rounded.BluetoothDisabled,
             label = "Offline",
             borderColor = colors.outlineVariant,
             accessibilityLabel = "Bluetooth offline. Tap to connect.",
@@ -174,11 +177,11 @@ private fun BleStatusPill(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .clip(CircleShape)
-                        .background(dotColor),
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = content,
+                    modifier = Modifier.size(16.dp),
                 )
                 Text(
                     text = label,
@@ -315,7 +318,7 @@ private fun PowerToggleButton(
 private data class StatusPillStyle(
     val container: Color,
     val content: Color,
-    val dotColor: Color,
+    val icon: ImageVector,
     val label: String,
     val borderColor: Color,
     val accessibilityLabel: String,
