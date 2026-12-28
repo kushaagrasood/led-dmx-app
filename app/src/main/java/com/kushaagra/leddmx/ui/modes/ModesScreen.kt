@@ -100,6 +100,7 @@ fun ModesScreen(
     onTogglePlayPause: () -> Unit,
     modifier: Modifier = Modifier,
     bottomBarClearance: Dp = 0.dp,
+    isActivePage: Boolean = true,
 ) {
     val haptics = rememberAppHaptics()
     val activeModeBadge = remember(activeModeCode) {
@@ -191,7 +192,7 @@ fun ModesScreen(
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                item(key = "filter_all") {
+                item(key = "filter_all", contentType = "filter_chip") {
                     ModeFilterChip(
                         label = "All",
                         selected = !showFavoritesOnly && selectedCategory == null,
@@ -201,7 +202,7 @@ fun ModesScreen(
                         },
                     )
                 }
-                item(key = "filter_favorites") {
+                item(key = "filter_favorites", contentType = "filter_chip") {
                     ModeFilterChip(
                         label = "Favorites",
                         selected = showFavoritesOnly,
@@ -215,6 +216,7 @@ fun ModesScreen(
                 items(
                     items = ModeCategory.entries,
                     key = { "filter_${it.name}" },
+                    contentType = { "filter_chip" },
                 ) { category ->
                     ModeFilterChip(
                         label = category.label,
@@ -268,6 +270,7 @@ fun ModesScreen(
                     items(
                         items = modes,
                         key = { it.code },
+                        contentType = { "mode_card" },
                     ) { mode ->
                         ModeCard(
                             mode = mode,
@@ -310,6 +313,7 @@ fun ModesScreen(
                 haptics.tap()
                 isTuneExpanded = false
             },
+            isActivePage = isActivePage,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(start = 16.dp, end = 16.dp, bottom = bottomBarClearance + 12.dp),
@@ -373,13 +377,14 @@ private fun ModeCard(
     onClick: () -> Unit,
     onToggleFavorite: () -> Unit,
 ) {
-    val gradientColors = remember(mode.previewColors) {
+    val gradientBrush = remember(mode.code) {
         val raw = mode.previewColors.map { Color(it.toArgbInt()) }
-        when (raw.size) {
+        val colors = when (raw.size) {
             0 -> listOf(Color(0xFFDCC487), Color(0xFFABCFB8))
             1 -> listOf(raw[0], raw[0].copy(alpha = 0.72f))
             else -> raw
         }
+        Brush.horizontalGradient(colors)
     }
 
     val containerColor = if (isSelected) {
@@ -414,7 +419,7 @@ private fun ModeCard(
                     .fillMaxWidth()
                     .height(64.dp)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(Brush.horizontalGradient(gradientColors)),
+                    .background(gradientBrush),
             )
 
             // Badge + 48.dp favorite toggle
@@ -556,6 +561,7 @@ private fun ModesFloatingToolbar(
     onToggleTune: () -> Unit,
     onDismissTune: () -> Unit,
     modifier: Modifier = Modifier,
+    isActivePage: Boolean = true,
 ) {
     val clampedSpeed = modeSpeed.coerceIn(0, 100)
     val clampedBrightness = brightness.coerceIn(
@@ -647,7 +653,7 @@ private fun ModesFloatingToolbar(
                         onValueChangeFinished = { onSpeedChangeFinished(it.coerceIn(0, 100)) },
                         activeColor = MaterialTheme.colorScheme.secondary,
                         trackColor = MaterialTheme.colorScheme.surfaceContainer,
-                        wavy = isModePlaying,
+                        wavy = isActivePage && isTuneExpanded && isModePlaying,
                         contentDescription = "Mode speed, $clampedSpeed percent",
                     )
 

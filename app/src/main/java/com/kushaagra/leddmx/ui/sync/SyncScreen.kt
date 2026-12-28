@@ -114,6 +114,7 @@ fun SyncScreen(
     onToggleNowPlayingSync: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     bottomBarClearance: Dp = 0.dp,
+    isActivePage: Boolean = true,
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -184,7 +185,7 @@ fun SyncScreen(
                         subtitle = "Hardware onboard microphone gain (0x0C)",
                         value = stripMicSensitivity.coerceIn(0, 100),
                         contentDescriptionPrefix = "Mic Sensitivity",
-                        wavy = true,
+                        wavy = isActivePage && syncState.activeSource == SyncSource.STRIP_MIC,
                         onValueChange = onStripMicSensitivityChange,
                         onValueChangeFinished = onStripMicSensitivityChangeFinished,
                     )
@@ -231,7 +232,7 @@ fun SyncScreen(
                         subtitle = "Beat threshold & color punch response",
                         value = beatReactivity.coerceIn(0, 100),
                         contentDescriptionPrefix = "Beat Reactivity",
-                        wavy = true,
+                        wavy = isActivePage && syncState.activeSource == SyncSource.PHONE_MIC,
                         onValueChange = onBeatReactivityChange,
                         onValueChangeFinished = onBeatReactivityChangeFinished,
                     )
@@ -385,24 +386,26 @@ private fun StripMicEqCard(
         label = "eqCardScale_${mode.name}",
     )
 
-    val (icon, previewColors) = when (mode) {
-        StripMicEqMode.CLASSIC_BARS -> Icons.Rounded.GraphicEq to listOf(
-            MaterialTheme.colorScheme.primary,
-            MaterialTheme.colorScheme.secondary,
-        )
-        StripMicEqMode.CENTER_PULSE -> Icons.Rounded.RadioButtonChecked to listOf(
-            extended.ledCyan,
-            extended.ledViolet,
-        )
-        StripMicEqMode.SPECTRUM_FLOW -> Icons.Rounded.Waves to listOf(
-            extended.ledCyan,
-            extended.ledWarmWhite,
-            extended.ledSunset,
-        )
-        StripMicEqMode.BASS_FLASH -> Icons.Rounded.Bolt to listOf(
-            extended.ledSunset,
-            MaterialTheme.colorScheme.primary,
-        )
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val secondaryColor = MaterialTheme.colorScheme.secondary
+    val icon = remember(mode) {
+        when (mode) {
+            StripMicEqMode.CLASSIC_BARS -> Icons.Rounded.GraphicEq
+            StripMicEqMode.CENTER_PULSE -> Icons.Rounded.RadioButtonChecked
+            StripMicEqMode.SPECTRUM_FLOW -> Icons.Rounded.Waves
+            StripMicEqMode.BASS_FLASH -> Icons.Rounded.Bolt
+        }
+    }
+    val previewColors = remember(mode, primaryColor, secondaryColor, extended) {
+        when (mode) {
+            StripMicEqMode.CLASSIC_BARS -> listOf(primaryColor, secondaryColor)
+            StripMicEqMode.CENTER_PULSE -> listOf(extended.ledCyan, extended.ledViolet)
+            StripMicEqMode.SPECTRUM_FLOW -> listOf(extended.ledCyan, extended.ledWarmWhite, extended.ledSunset)
+            StripMicEqMode.BASS_FLASH -> listOf(extended.ledSunset, primaryColor)
+        }
+    }
+    val iconBgBrush = remember(previewColors) {
+        Brush.linearGradient(previewColors.map { it.copy(alpha = 0.28f) })
     }
 
     Surface(
@@ -444,7 +447,7 @@ private fun StripMicEqCard(
                     modifier = Modifier
                         .size(36.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(Brush.linearGradient(previewColors.map { it.copy(alpha = 0.28f) })),
+                        .background(iconBgBrush),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -690,11 +693,14 @@ private fun PhoneBeatMasterCard(
     val paletteColors = remember(beatPalette) {
         paletteToComposeColors(beatPalette.colors)
     }
-    val beatGlowAlpha by animateFloatAsState(
+    val beatGlowAlphaState = animateFloatAsState(
         targetValue = if (isPhoneMicActive && syncState.isBeatActive) 0.72f else 0f,
         animationSpec = tween(durationMillis = if (syncState.isBeatActive) 65 else 240),
         label = "beatGlowAlpha",
     )
+    val beatGlowAlphaProvider = remember(beatGlowAlphaState) {
+        { beatGlowAlphaState.value }
+    }
 
     ExpressiveSectionCard(
         highlighted = isPhoneMicActive && syncState.isBeatActive,
@@ -790,7 +796,7 @@ private fun PhoneBeatMasterCard(
                 bands = syncState.spectrumBands,
                 paletteColors = paletteColors,
                 isActive = isPhoneMicActive,
-                beatGlowAlpha = beatGlowAlpha,
+                beatGlowAlphaProvider = beatGlowAlphaProvider,
                 idleBarColor = MaterialTheme.colorScheme.surfaceContainerHighest,
                 modifier = Modifier
                     .fillMaxSize()
@@ -890,7 +896,7 @@ private fun SpectrumVisualizerCanvas(
     bands: List<Float>,
     paletteColors: List<Color>,
     isActive: Boolean,
-    beatGlowAlpha: Float,
+    beatGlowAlphaProvider: () -> Float,
     idleBarColor: Color,
     modifier: Modifier = Modifier,
 ) {
@@ -911,6 +917,7 @@ private fun SpectrumVisualizerCanvas(
             }
         },
     ) {
+        val beatGlowAlpha = beatGlowAlphaProvider()
         if (beatGlowAlpha > 0.01f) {
             drawRect(
                 brush = Brush.radialGradient(
@@ -965,7 +972,9 @@ private fun BeatPaletteGrid(
             ) {
                 pair.forEach { palette ->
                     val isSelected = palette == selectedPalette
-                    val colors = remember(palette) { paletteToComposeColors(palette.colors) }
+                    val gradientBrush = remember(palette) {
+                        Brush.horizontalGradient(paletteToComposeColors(palette.colors))
+                    }
 
                     Surface(
                         onClick = {
@@ -1002,7 +1011,7 @@ private fun BeatPaletteGrid(
                                     .fillMaxWidth()
                                     .height(28.dp)
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(Brush.horizontalGradient(colors)),
+                                    .background(gradientBrush),
                             )
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -1112,7 +1121,7 @@ private fun NowPlayingMediaCard(
 ) {
     val haptics = rememberAppHaptics()
     val extended = LedDmxThemeTokens.extendedColors
-    val extractedColors = remember(track?.extractedColors, extended) {
+    val extractedColors = remember(track?.extractedColors) {
         val raw = track?.extractedColors.orEmpty().map { Color(it.toArgbInt()) }
         when (raw.size) {
             0 -> null
@@ -1120,13 +1129,19 @@ private fun NowPlayingMediaCard(
             else -> raw
         }
     }
-    val fallbackBrush = Brush.horizontalGradient(
-        listOf(
-            MaterialTheme.colorScheme.surfaceContainerHighest,
-            MaterialTheme.colorScheme.surfaceContainerHigh,
-            MaterialTheme.colorScheme.surfaceContainerHighest,
-        ),
-    )
+    val extractedLinearBrush = remember(extractedColors) {
+        extractedColors?.let { Brush.linearGradient(it) }
+    }
+    val extractedHorizontalBrush = remember(extractedColors) {
+        extractedColors?.let { Brush.horizontalGradient(it) }
+    }
+    val surfaceHighest = MaterialTheme.colorScheme.surfaceContainerHighest
+    val surfaceHigh = MaterialTheme.colorScheme.surfaceContainerHigh
+    val fallbackBrush = remember(surfaceHighest, surfaceHigh) {
+        Brush.horizontalGradient(
+            listOf(surfaceHighest, surfaceHigh, surfaceHighest),
+        )
+    }
 
     ExpressiveSectionCard(verticalSpacing = 14.dp) {
         // Track info row
@@ -1138,7 +1153,7 @@ private fun NowPlayingMediaCard(
             Surface(
                 modifier = Modifier.size(48.dp),
                 shape = RoundedCornerShape(14.dp),
-                color = if (track != null && extractedColors != null) {
+                color = if (track != null && extractedLinearBrush != null) {
                     Color.Transparent
                 } else {
                     MaterialTheme.colorScheme.surfaceContainerHighest
@@ -1148,8 +1163,8 @@ private fun NowPlayingMediaCard(
                     modifier = Modifier
                         .fillMaxSize()
                         .then(
-                            if (extractedColors != null) {
-                                Modifier.background(Brush.linearGradient(extractedColors))
+                            if (extractedLinearBrush != null) {
+                                Modifier.background(extractedLinearBrush)
                             } else {
                                 Modifier
                             },
@@ -1159,7 +1174,7 @@ private fun NowPlayingMediaCard(
                     Icon(
                         imageVector = Icons.Rounded.MusicNote,
                         contentDescription = null,
-                        tint = if (extractedColors != null) {
+                        tint = if (extractedLinearBrush != null) {
                             Color(0xFF100E08).copy(alpha = 0.85f)
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
@@ -1228,16 +1243,10 @@ private fun NowPlayingMediaCard(
                     .fillMaxWidth()
                     .height(56.dp)
                     .clip(RoundedCornerShape(16.dp))
-                    .background(
-                        if (extractedColors != null) {
-                            Brush.horizontalGradient(extractedColors)
-                        } else {
-                            fallbackBrush
-                        },
-                    ),
+                    .background(extractedHorizontalBrush ?: fallbackBrush),
                 contentAlignment = Alignment.Center,
             ) {
-                if (extractedColors == null) {
+                if (extractedHorizontalBrush == null) {
                     Text(
                         text = "Artwork colors appear here",
                         style = MaterialTheme.typography.bodySmall,

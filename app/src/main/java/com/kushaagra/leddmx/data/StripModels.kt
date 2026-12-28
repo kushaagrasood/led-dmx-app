@@ -1,5 +1,6 @@
 package com.kushaagra.leddmx.data
 
+import androidx.compose.runtime.Immutable
 import com.kushaagra.leddmx.ble.LedDmxProtocol
 import java.util.Locale
 
@@ -17,6 +18,7 @@ val DEFAULT_SWATCHES: List<RgbColor> = listOf(
     RgbColor(0xFF, 0x00, 0xAA), // #FF00AA Pink
 )
 
+@Immutable
 data class RgbColor(
     val r: Int,
     val g: Int,
@@ -116,6 +118,7 @@ enum class SceneTargetType(val id: String, val label: String) {
     }
 }
 
+@Immutable
 data class QuickScene(
     val id: Long = 0L,
     val label: String,
@@ -222,6 +225,7 @@ enum class SleepDuration(val minutes: Int, val label: String) {
     }
 }
 
+@Immutable
 data class SleepTimerState(
     val isActive: Boolean = false,
     val durationMinutes: Int = 0,
@@ -307,6 +311,7 @@ enum class BeatPalette(
     }
 }
 
+@Immutable
 data class NowPlayingTrack(
     val title: String,
     val artist: String,
@@ -316,6 +321,7 @@ data class NowPlayingTrack(
     val primaryColor: RgbColor? = null,
 )
 
+@Immutable
 data class SyncState(
     val activeSource: SyncSource = SyncSource.NONE,
     val spectrumBands: List<Float> = List(8) { 0f },
@@ -327,6 +333,7 @@ data class SyncState(
     val isNotificationAccessGranted: Boolean = false,
 )
 
+@Immutable
 data class ScheduleAlertEvent(
     val scheduleId: Long,
     val timeLabel: String,
@@ -334,6 +341,7 @@ data class ScheduleAlertEvent(
     val message: String,
 )
 
+@Immutable
 data class ScheduleItem(
     val id: Long = 0L,
     val hour: Int,
@@ -343,6 +351,7 @@ data class ScheduleItem(
     val isEnabled: Boolean = true,
 )
 
+@Immutable
 sealed interface ScheduleSyncState {
     data object Idle : ScheduleSyncState
     data class Syncing(val sentCount: Int, val totalCount: Int) : ScheduleSyncState
@@ -350,6 +359,7 @@ sealed interface ScheduleSyncState {
     data class Error(val message: String) : ScheduleSyncState
 }
 
+@Immutable
 data class StripPreferences(
     val deviceMac: String = DEFAULT_MAC,
     val deviceName: String = DEFAULT_DEVICE_NAME,
@@ -376,6 +386,7 @@ data class StripPreferences(
     val quickScenesSeeded: Boolean = false,
 )
 
+@Immutable
 sealed interface BleConnectionState {
     data object Disconnected : BleConnectionState
     data class Connecting(val mac: String, val name: String) : BleConnectionState
@@ -383,6 +394,7 @@ sealed interface BleConnectionState {
     data class Error(val message: String, val mac: String? = null) : BleConnectionState
 }
 
+@Immutable
 data class ScannedStrip(
     val mac: String,
     val name: String?,
@@ -392,6 +404,7 @@ data class ScannedStrip(
 
 enum class HexDirection { TX, RX, INFO, ERROR }
 
+@Immutable
 data class HexLogEntry(
     val timestampMs: Long,
     val direction: HexDirection,
@@ -399,6 +412,7 @@ data class HexLogEntry(
     val label: String
 )
 
+@Immutable
 data class StripState(
     val connectionState: BleConnectionState = BleConnectionState.Disconnected,
     val preferences: StripPreferences = StripPreferences(),

@@ -1,6 +1,7 @@
 package com.kushaagra.leddmx.ui.components
 
 import android.os.Build
+import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.runtime.Composable
@@ -14,7 +15,12 @@ import androidx.compose.ui.platform.LocalView
  */
 @Stable
 class AppHaptics(private val view: View) {
+    private var lastTickElapsedMs: Long = 0L
+
     fun tick() {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastTickElapsedMs < TICK_COOLDOWN_MS) return
+        lastTickElapsedMs = now
         val constant = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             HapticFeedbackConstants.SEGMENT_FREQUENT_TICK
         } else {
@@ -38,6 +44,10 @@ class AppHaptics(private val view: View) {
 
     fun longPress() {
         view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+    }
+
+    companion object {
+        private const val TICK_COOLDOWN_MS = 35L
     }
 }
 

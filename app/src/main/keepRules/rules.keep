@@ -10,3 +10,13 @@
 #-keepclassmembers class fqcn.of.javascript.interface.for.webview {
 #   public *;
 #}
+
+# Prevent R8 repackaging IllegalAccessError on kotlin.sequences subclasses in coroutines
+-keep class kotlin.sequences.** { *; }
+
+# AndroidX Startup / ProcessLifecycleOwner (used by AppForegroundTracker)
+-keep class * extends androidx.startup.Initializer { <init>(); }
+-keep class androidx.lifecycle.ProcessLifecycleInitializer { *; }
+
+# Room generated database implementation
+-keep class com.kushaagra.leddmx.data.db.LedDmxDatabase_Impl { *; }

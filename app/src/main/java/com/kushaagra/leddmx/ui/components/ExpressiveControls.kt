@@ -35,6 +35,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -53,6 +54,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -139,10 +141,21 @@ fun ExpressiveSlider(
     val latestOnValueChange by rememberUpdatedState(onValueChange)
     val latestOnValueChangeFinished by rememberUpdatedState(onValueChangeFinished)
     val outlineHintColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.22f)
+    val density = LocalDensity.current
+    val wavePath = remember { Path() }
+    val resolvedActiveBrush = remember(activeBrush, activeColor) {
+        activeBrush ?: SolidColor(activeColor)
+    }
+    val waveStroke = remember(density) {
+        Stroke(width = with(density) { 6.dp.toPx() }, cap = StrokeCap.Round)
+    }
+    val thumbRingStroke = remember(density) {
+        Stroke(width = with(density) { 1.dp.toPx() })
+    }
 
-    val wavePhase = if (wavy) {
+    val wavePhaseState: State<Float>? = if (wavy) {
         val transition = rememberInfiniteTransition(label = "expressiveSliderWave")
-        val animated by transition.animateFloat(
+        transition.animateFloat(
             initialValue = 0f,
             targetValue = (2.0 * PI).toFloat(),
             animationSpec = infiniteRepeatable(
@@ -151,9 +164,8 @@ fun ExpressiveSlider(
             ),
             label = "wavePhase",
         )
-        animated
     } else {
-        0f
+        null
     }
 
     Box(
@@ -263,9 +275,9 @@ fun ExpressiveSlider(
             val thumbGapPx = 5.dp.toPx()
             val usableWidth = (size.width - thumbInsetPx * 2f).coerceAtLeast(1f)
             val thumbCenterX = thumbInsetPx + usableWidth * fraction
-            val resolvedActiveBrush = activeBrush ?: SolidColor(activeColor)
 
             if (wavy) {
+                val wavePhase = wavePhaseState?.value ?: 0f
                 // Slim rounded inactive track behind the tail so the animated wave reads crisply.
                 val inactiveTrackH = 12.dp.toPx()
                 val inactiveStart = (thumbCenterX + thumbWidthPx / 2f + thumbGapPx).coerceAtMost(size.width)
@@ -280,11 +292,11 @@ fun ExpressiveSlider(
 
                 val waveStartX = 4.dp.toPx()
                 val waveEndX = (thumbCenterX - thumbWidthPx / 2f - thumbGapPx).coerceAtLeast(waveStartX)
-                val waveStrokePx = 6.dp.toPx()
+                val waveStrokePx = waveStroke.width
                 val amplitudePx = 3.2.dp.toPx()
                 val wavelengthPx = 24.dp.toPx()
                 if (waveEndX - waveStartX > 2.dp.toPx()) {
-                    val path = Path()
+                    wavePath.rewind()
                     val stepPx = 2.dp.toPx()
                     var x = waveStartX
                     var first = true
@@ -292,19 +304,19 @@ fun ExpressiveSlider(
                         val angle = ((x - waveStartX) / wavelengthPx) * (2.0 * PI).toFloat() - wavePhase
                         val y = centerY + sin(angle) * amplitudePx
                         if (first) {
-                            path.moveTo(x, y)
+                            wavePath.moveTo(x, y)
                             first = false
                         } else {
-                            path.lineTo(x, y)
+                            wavePath.lineTo(x, y)
                         }
                         x += stepPx
                     }
                     val endAngle = ((waveEndX - waveStartX) / wavelengthPx) * (2.0 * PI).toFloat() - wavePhase
-                    path.lineTo(waveEndX, centerY + sin(endAngle) * amplitudePx)
+                    wavePath.lineTo(waveEndX, centerY + sin(endAngle) * amplitudePx)
                     drawPath(
-                        path = path,
+                        path = wavePath,
                         brush = resolvedActiveBrush,
-                        style = Stroke(width = waveStrokePx, cap = StrokeCap.Round),
+                        style = waveStroke,
                     )
                 } else {
                     drawLine(
@@ -350,7 +362,7 @@ fun ExpressiveSlider(
                 topLeft = Offset(thumbLeft, thumbTop),
                 size = Size(thumbWidthPx, thumbHeightPx),
                 cornerRadius = thumbCorner,
-                style = Stroke(width = 1.dp.toPx()),
+                style = thumbRingStroke,
             )
         }
     }

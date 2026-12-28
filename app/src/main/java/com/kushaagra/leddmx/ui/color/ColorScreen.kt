@@ -626,7 +626,7 @@ private fun QuickSceneCard(
     val haptics = rememberAppHaptics()
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
+    val scaleState = animateFloatAsState(
         targetValue = if (pressed) 0.96f else 1f,
         animationSpec = tween(durationMillis = 100, easing = EaseOut),
         label = "sceneScale",
@@ -680,8 +680,9 @@ private fun QuickSceneCard(
         modifier = modifier
             .heightIn(min = 104.dp)
             .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+                val s = scaleState.value
+                scaleX = s
+                scaleY = s
             }
             .clip(RoundedCornerShape(22.dp))
             .semantics {
@@ -787,7 +788,11 @@ private fun CustomSwatchesRow(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        items(items = swatches, key = { it.toHex() }) { swatch ->
+        items(
+            items = swatches,
+            key = { it.toHex() },
+            contentType = { "swatch" },
+        ) { swatch ->
             val color = remember(swatch) { Color(swatch.toArgbInt()) }
             val isSelected = colorsMatch(swatch, selectedColor)
             val innerRingColor = if (color.luminance() > 0.55f) {
@@ -840,7 +845,7 @@ private fun CustomSwatchesRow(
             }
         }
 
-        item(key = "add_swatch_button") {
+        item(key = "add_swatch_button", contentType = "add_swatch") {
             Surface(
                 onClick = {
                     haptics.tap()

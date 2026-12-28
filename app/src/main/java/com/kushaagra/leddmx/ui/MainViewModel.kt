@@ -1,6 +1,7 @@
 package com.kushaagra.leddmx.ui
 
 import android.app.Application
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -36,6 +37,8 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 
@@ -46,6 +49,7 @@ enum class AppTab(val label: String) {
     SCHEDULE("Schedule"),
 }
 
+@Immutable
 data class MainUiState(
     val connectionState: BleConnectionState = BleConnectionState.Disconnected,
     val preferences: StripPreferences = defaultPreferences(),
@@ -120,6 +124,13 @@ private data class LocalUiState(
     val hasPostNotificationsPermission: Boolean = false,
 )
 
+private data class ModeFilterInputs(
+    val query: String,
+    val category: ModeCategory?,
+    val favoritesOnly: Boolean,
+    val favoriteCodes: Set<Int>,
+)
+
 class MainViewModel(
     private val repository: LedRepository,
 ) : ViewModel() {
@@ -130,23 +141,39 @@ class MainViewModel(
     val totalModesCount: Int = ModeCatalog.allModes.size
     val scheduleAlerts: SharedFlow<ScheduleAlertEvent> = repository.scheduleAlerts
 
+    private val modeFilterInputsFlow = combine(
+        localState.map {
+            Triple(it.modeSearchQuery, it.selectedModeCategory, it.showFavoritesOnly)
+        }.distinctUntilChanged(),
+        repository.state.map { it.favoriteModeCodes }.distinctUntilChanged(),
+    ) { (query, category, favoritesOnly), favoriteCodes ->
+        ModeFilterInputs(
+            query = query,
+            category = category,
+            favoritesOnly = favoritesOnly,
+            favoriteCodes = favoriteCodes,
+        )
+    }.distinctUntilChanged()
+
+    private val filteredModesFlow = modeFilterInputsFlow.map { inputs ->
+        ModeCatalog.filterModes(
+            query = inputs.query,
+            category = inputs.category,
+            favoritesOnly = inputs.favoritesOnly,
+            favoriteCodes = inputs.favoriteCodes,
+        )
+    }
+
     val uiState: StateFlow<MainUiState> = combine(
         repository.state,
         repository.isScanning,
         repository.scannedDevices,
-        repository.scanError,
-        localState,
-    ) { stripState, isScanning, scannedDevices, scanError, local ->
-        val filteredModes = ModeCatalog.filterModes(
-            query = local.modeSearchQuery,
-            category = local.selectedModeCategory,
-            favoritesOnly = local.showFavoritesOnly,
-            favoriteCodes = stripState.favoriteModeCodes,
-        )
+        combine(repository.scanError, localState, filteredModesFlow, ::Triple),
+    ) { stripState, isScanning, scannedDevices, (scanError, local, filteredModes) ->
         MainUiState(
             connectionState = stripState.connectionState,
             preferences = stripState.preferences,
-            hexLog = stripState.hexLog,
+            hexLog = if (local.isSettingsOpen) stripState.hexLog else emptyList(),
             isScanning = isScanning,
             scannedDevices = scannedDevices,
             scanError = scanError,
@@ -176,11 +203,12 @@ class MainViewModel(
             hasRecordAudioPermission = local.hasRecordAudioPermission,
             hasPostNotificationsPermission = local.hasPostNotificationsPermission,
         )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000L),
-        initialValue = MainUiState(),
-    )
+    }.distinctUntilChanged()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000L),
+            initialValue = MainUiState(),
+        )
 
     fun onPermissionsUpdated(granted: Boolean) {
         localState.update { it.copy(hasBlePermissions = granted) }

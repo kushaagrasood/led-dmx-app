@@ -1,5 +1,6 @@
 package com.kushaagra.leddmx.data
 
+import androidx.compose.runtime.Immutable
 import java.util.Locale
 
 enum class ModeCategory(val label: String) {
@@ -9,6 +10,7 @@ enum class ModeCategory(val label: String) {
     STROBE("Strobe"),
 }
 
+@Immutable
 data class DmxMode(
     val code: Int,
     val rawLabel: String,

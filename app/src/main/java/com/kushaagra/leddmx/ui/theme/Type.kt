@@ -54,30 +54,26 @@ private fun robotoSerifFamily(weight: Int, opsz: Float): FontFamily = FontFamily
 )
 
 @OptIn(ExperimentalTextApi::class)
-private fun robotoMonoFamily(weight: Int): FontFamily = FontFamily(
+private val RobotoMonoFamily = FontFamily(
     Font(
         resId = R.font.roboto_mono,
         weight = FontWeight.Normal,
         variationSettings = FontVariation.Settings(
-            FontVariation.weight(weight),
+            FontVariation.weight(550),
         ),
     ),
 )
 
 private val DisplayWideFamily = robotoFlexFamily(weight = 850, width = 151f, opsz = 144f, grade = 50f)
-private val HeadlineSemiWideFamily = robotoFlexFamily(weight = 750, width = 128f, opsz = 72f)
-private val TitleExpressiveFamily = robotoFlexFamily(weight = 650, width = 108f, opsz = 24f)
-private val TitleBoldExpressiveFamily = robotoFlexFamily(weight = 750, width = 110f, opsz = 24f)
-private val BodyExpressiveFamily = robotoFlexFamily(weight = 400, width = 100f, opsz = 14f)
-private val LabelExpressiveFamily = robotoFlexFamily(weight = 600, width = 102f, opsz = 14f)
+private val HeadlineFamily = robotoFlexFamily(weight = 750, width = 128f, opsz = 72f)
+private val UiTitleLabelFamily = robotoFlexFamily(weight = 600, width = 104f, opsz = 16f)
+private val BodyUiFamily = robotoFlexFamily(weight = 400, width = 100f, opsz = 14f)
 private val CondensedBadgeFamily = robotoFlexFamily(weight = 650, width = 85f, opsz = 12f)
 private val EditorialSerifFamily = robotoSerifFamily(weight = 450, opsz = 16f)
-private val RobotoMonoMediumFamily = robotoMonoFamily(weight = 550)
-private val RobotoMonoBoldFamily = robotoMonoFamily(weight = 700)
 
 object LedExpressiveStyles {
     val cardTitleBold = TextStyle(
-        fontFamily = TitleBoldExpressiveFamily,
+        fontFamily = HeadlineFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 16.sp,
         lineHeight = 22.sp,
@@ -99,19 +95,11 @@ object LedExpressiveStyles {
         lineHeight = 20.sp,
         letterSpacing = 0.sp,
     )
-
-    val editorialBody = TextStyle(
-        fontFamily = EditorialSerifFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 13.sp,
-        lineHeight = 19.sp,
-        letterSpacing = 0.1.sp,
-    )
 }
 
 object LedMonoStyles {
     val monoMd = TextStyle(
-        fontFamily = RobotoMonoMediumFamily,
+        fontFamily = RobotoMonoFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
         lineHeight = 18.sp,
@@ -120,7 +108,7 @@ object LedMonoStyles {
     )
 
     val monoSm = TextStyle(
-        fontFamily = RobotoMonoMediumFamily,
+        fontFamily = RobotoMonoFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
         lineHeight = 15.sp,
@@ -129,7 +117,7 @@ object LedMonoStyles {
     )
 
     val monoHeadline = TextStyle(
-        fontFamily = RobotoMonoBoldFamily,
+        fontFamily = RobotoMonoFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 22.sp,
         lineHeight = 28.sp,
@@ -138,7 +126,7 @@ object LedMonoStyles {
     )
 
     val monoWheelDigit = TextStyle(
-        fontFamily = RobotoMonoBoldFamily,
+        fontFamily = RobotoMonoFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 26.sp,
         lineHeight = 32.sp,
@@ -163,63 +151,63 @@ val LedDmxTypography = Typography(
         letterSpacing = (-0.25).sp,
     ),
     headlineLarge = TextStyle(
-        fontFamily = HeadlineSemiWideFamily,
+        fontFamily = HeadlineFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 24.sp,
         lineHeight = 30.sp,
         letterSpacing = (-0.25).sp,
     ),
     headlineMedium = TextStyle(
-        fontFamily = HeadlineSemiWideFamily,
+        fontFamily = HeadlineFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 22.sp,
         lineHeight = 28.sp,
         letterSpacing = (-0.15).sp,
     ),
     titleMedium = TextStyle(
-        fontFamily = TitleExpressiveFamily,
+        fontFamily = UiTitleLabelFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 16.sp,
         lineHeight = 22.sp,
         letterSpacing = 0.sp,
     ),
     titleSmall = TextStyle(
-        fontFamily = TitleExpressiveFamily,
+        fontFamily = UiTitleLabelFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
         lineHeight = 20.sp,
         letterSpacing = 0.1.sp,
     ),
     bodyLarge = TextStyle(
-        fontFamily = BodyExpressiveFamily,
+        fontFamily = BodyUiFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 16.sp,
         lineHeight = 24.sp,
         letterSpacing = 0.15.sp,
     ),
     bodyMedium = TextStyle(
-        fontFamily = BodyExpressiveFamily,
+        fontFamily = BodyUiFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
         lineHeight = 20.sp,
         letterSpacing = 0.1.sp,
     ),
     bodySmall = TextStyle(
-        fontFamily = BodyExpressiveFamily,
+        fontFamily = BodyUiFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
         lineHeight = 16.sp,
         letterSpacing = 0.2.sp,
     ),
     labelLarge = TextStyle(
-        fontFamily = LabelExpressiveFamily,
+        fontFamily = UiTitleLabelFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
         lineHeight = 20.sp,
         letterSpacing = 0.1.sp,
     ),
     labelMedium = TextStyle(
-        fontFamily = LabelExpressiveFamily,
+        fontFamily = UiTitleLabelFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
         lineHeight = 16.sp,

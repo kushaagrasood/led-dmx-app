@@ -61,6 +61,7 @@
     - **Tap/Select (`CONTEXT_CLICK` / `VIRTUAL_KEY`):** Primary/tonal buttons, Power pill, Quick Scenes, custom swatches, mode cards, favorite star toggles, filter chips, EQ cards, and bottom nav tab switches.
     - **Confirm / Long-Press (`CONFIRM` on API 30+ / `LONG_PRESS`):** Saving schedules/scenes, resetting calibration/presets, and long-pressing swatches or scenes to edit/remove. *(Done: added `AppHaptics.kt` with zero `VIBRATE` permission, initialized `WheelTimePicker` `lastTickedVirtualIndex` and suppressed ticks during programmatic scrolls, tuned `ExpressiveSlider` ticks to endpoints + ~10% detents, and wired tap/confirm/long-press across all screens and sheets.)*
 
+- [x] **T-24b** `[ui, perf]` 120Hz performance fix: set `HorizontalPager(beyondViewportPageCount = 0)`, deferred `ExpressiveSlider` wave animation to Draw phase with `Path.rewind()`, gated wavy sliders by `isActivePage` and active sync source, isolated `filteredModesFlow` and closed-sheet `hexLog` in `MainViewModel`, cached gradient `Brush`es + added lazy `contentType`, consolidated `Type.kt` variable font families from 10 to 7, and added 35ms cooldown to `AppHaptics.tick()`.
 ---
 
 ## Backlog (`T-25`–`T-26`)

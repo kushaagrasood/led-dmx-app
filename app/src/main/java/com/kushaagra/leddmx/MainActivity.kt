@@ -34,6 +34,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -129,31 +130,37 @@ private fun LedDmxApp(
             PackageManager.PERMISSION_GRANTED
     }
 
-    fun openAppSettings() {
-        val intent = Intent(
-            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-            Uri.fromParts("package", context.packageName, null),
-        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { context.startActivity(intent) }
-    }
-
-    fun openExactAlarmSettings() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    val openAppSettings: () -> Unit = remember(context) {
+        {
             val intent = Intent(
-                Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
-                Uri.parse("package:${context.packageName}"),
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.fromParts("package", context.packageName, null),
             ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             runCatching { context.startActivity(intent) }
-                .onFailure { openAppSettings() }
-        } else {
-            openAppSettings()
         }
     }
 
-    fun openNotificationListenerSettings() {
-        val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        runCatching { context.startActivity(intent) }
+    val openExactAlarmSettings: () -> Unit = remember(context, openAppSettings) {
+        {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val intent = Intent(
+                    Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                    Uri.parse("package:${context.packageName}"),
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                runCatching { context.startActivity(intent) }
+                    .onFailure { openAppSettings() }
+            } else {
+                openAppSettings()
+            }
+        }
+    }
+
+    val openNotificationListenerSettings: () -> Unit = remember(context) {
+        {
+            val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            runCatching { context.startActivity(intent) }
+        }
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -209,20 +216,36 @@ private fun LedDmxApp(
         }
     }
 
-    val requestBlePermissions: () -> Unit = {
-        if (requiredBlePermissions.isEmpty()) {
-            viewModel.onPermissionsUpdated(true)
-        } else {
-            permissionLauncher.launch(requiredBlePermissions)
+    val requestBlePermissions: () -> Unit = remember(requiredBlePermissions, viewModel, permissionLauncher) {
+        {
+            if (requiredBlePermissions.isEmpty()) {
+                viewModel.onPermissionsUpdated(true)
+            } else {
+                permissionLauncher.launch(requiredBlePermissions)
+            }
         }
     }
 
-    val requestRecordAudioPermission: () -> Unit = {
-        if (checkRecordAudioPermission()) {
-            viewModel.onRecordAudioPermissionUpdated(true)
-            viewModel.startPhoneMicSync()
-        } else {
-            recordAudioLauncher.launch(Manifest.permission.RECORD_AUDIO)
+    val requestRecordAudioPermission: () -> Unit = remember(context, viewModel, recordAudioLauncher) {
+        {
+            if (checkRecordAudioPermission()) {
+                viewModel.onRecordAudioPermissionUpdated(true)
+                viewModel.startPhoneMicSync()
+            } else {
+                recordAudioLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            }
+        }
+    }
+
+    val onToggleScheduleAlerts: (Boolean) -> Unit = remember(context, viewModel, postNotificationsLauncher) {
+        { enabled ->
+            viewModel.setScheduleAlertsEnabled(enabled)
+            if (enabled &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                !checkPostNotificationsPermission()
+            ) {
+                postNotificationsLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
         }
     }
 
@@ -338,24 +361,39 @@ private fun LedDmxApp(
             }
         }
         val showGlow = uiState.selectedTab == AppTab.COLOR && uiState.preferences.isPowerOn
-        val ambientGlow by animateColorAsState(
+        val ambientGlowState = animateColorAsState(
             targetValue = if (showGlow) activeLedColor.copy(alpha = 0.28f) else Color.Transparent,
             animationSpec = tween(durationMillis = 300, easing = EaseInOut),
             label = "rootAmbientGlow",
         )
+        val onSelectTabStable: (AppTab) -> Unit = remember(viewModel, pagerState, coroutineScope) {
+            { targetTab ->
+                viewModel.selectTab(targetTab)
+                val targetPage = targetTab.ordinal
+                pagerAnimationJob?.cancel()
+                programmaticTargetPage = targetPage
+                pagerAnimationJob = coroutineScope.launch {
+                    try {
+                        pagerState.animateScrollToPage(targetPage)
+                    } finally {
+                        if (programmaticTargetPage == targetPage) {
+                            programmaticTargetPage = null
+                        }
+                    }
+                }
+            }
+        }
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
                 .drawBehind {
-                    if (ambientGlow.alpha > 0.01f) {
+                    val glow = ambientGlowState.value
+                    if (glow.alpha > 0.01f) {
                         drawRect(
                             brush = Brush.radialGradient(
-                                colorStops = arrayOf(
-                                    0f to ambientGlow,
-                                    0.65f to Color.Transparent,
-                                ),
+                                colors = listOf(glow, Color.Transparent),
                                 center = Offset(size.width / 2f, 0f),
                                 radius = size.height * 0.58f,
                             ),
@@ -383,30 +421,16 @@ private fun LedDmxApp(
                         hasPairedDevice = uiState.preferences.deviceMac.isNotBlank(),
                         activeLightSource = uiState.preferences.activeLightSource,
                         activePaletteColors = activePaletteColors,
-                        onBlePillClick = { viewModel.openDevicePicker() },
-                        onSettingsClick = { viewModel.openSettings() },
-                        onPowerToggle = { viewModel.togglePower() },
+                        onBlePillClick = viewModel::openDevicePicker,
+                        onSettingsClick = viewModel::openSettings,
+                        onPowerToggle = viewModel::togglePower,
                         modifier = Modifier.statusBarsPadding(),
                     )
                 },
                 bottomBar = {
                     BottomNavBar(
                         selectedTab = uiState.selectedTab,
-                        onSelectTab = { targetTab ->
-                            viewModel.selectTab(targetTab)
-                            val targetPage = targetTab.ordinal
-                            pagerAnimationJob?.cancel()
-                            programmaticTargetPage = targetPage
-                            pagerAnimationJob = coroutineScope.launch {
-                                try {
-                                    pagerState.animateScrollToPage(targetPage)
-                                } finally {
-                                    if (programmaticTargetPage == targetPage) {
-                                        programmaticTargetPage = null
-                                    }
-                                }
-                            }
-                        },
+                        onSelectTab = onSelectTabStable,
                     )
                 },
             ) { innerPadding ->
@@ -420,10 +444,15 @@ private fun LedDmxApp(
                 ) {
                     HorizontalPager(
                         state = pagerState,
-                        beyondViewportPageCount = 1,
+                        beyondViewportPageCount = 0,
                         key = { AppTab.entries[it].name },
                         modifier = Modifier.fillMaxSize(),
                     ) { page ->
+                        val isActivePage by remember(pagerState, page) {
+                            derivedStateOf {
+                                pagerState.settledPage == page && !pagerState.isScrollInProgress
+                            }
+                        }
                         when (AppTab.entries[page]) {
                             AppTab.COLOR -> ColorScreen(
                                 selectedColor = uiState.preferences.color,
@@ -460,6 +489,7 @@ private fun LedDmxApp(
                                 modeSpeed = uiState.preferences.modeSpeed,
                                 brightness = uiState.preferences.brightness,
                                 isModePlaying = uiState.preferences.isModePlaying,
+                                isActivePage = isActivePage,
                                 onSearchQueryChange = viewModel::onModeSearchQueryChange,
                                 onSelectCategory = viewModel::selectModeCategory,
                                 onToggleFavoritesOnly = viewModel::toggleFavoritesOnly,
@@ -481,6 +511,7 @@ private fun LedDmxApp(
                                 beatPalette = uiState.preferences.beatPalette,
                                 beatReactivity = uiState.preferences.beatReactivity,
                                 hasRecordAudioPermission = uiState.hasRecordAudioPermission,
+                                isActivePage = isActivePage,
                                 onSelectTab = viewModel::selectSyncTab,
                                 onActivateStripMic = viewModel::activateStripMic,
                                 onStripMicSensitivityChange = viewModel::onStripMicSensitivityChange,
@@ -488,13 +519,13 @@ private fun LedDmxApp(
                                 onExitStripMicToStaticRgb = viewModel::exitStripMicToStaticRgb,
                                 onExitStripMicToDmxMode = viewModel::exitStripMicToDmxMode,
                                 onRequestRecordAudioPermission = requestRecordAudioPermission,
-                                onOpenAppSettings = { openAppSettings() },
+                                onOpenAppSettings = openAppSettings,
                                 onStartPhoneMicSync = viewModel::startPhoneMicSync,
                                 onStopPhoneMicSync = viewModel::stopPhoneMicSync,
                                 onSelectBeatPalette = viewModel::selectBeatPalette,
                                 onBeatReactivityChange = viewModel::onBeatReactivityChange,
                                 onBeatReactivityChangeFinished = viewModel::onBeatReactivityChangeFinished,
-                                onOpenNotificationAccess = { openNotificationListenerSettings() },
+                                onOpenNotificationAccess = openNotificationListenerSettings,
                                 onToggleNowPlayingSync = viewModel::setNowPlayingSyncEnabled,
                                 bottomBarClearance = bottomBarClearance,
                             )
@@ -506,19 +537,11 @@ private fun LedDmxApp(
                                 scheduleAlertsEnabled = uiState.preferences.scheduleAlertsEnabled,
                                 canScheduleExactAlarms = uiState.canScheduleExactAlarms,
                                 isPowerOn = uiState.preferences.isPowerOn,
-                                onRequestExactAlarmPermission = { openExactAlarmSettings() },
+                                onRequestExactAlarmPermission = openExactAlarmSettings,
                                 onStartSleepTimer = viewModel::startSleepTimer,
                                 onStartCustomSleepTimer = viewModel::startSleepTimerMinutes,
                                 onCancelSleepTimer = viewModel::cancelSleepTimer,
-                                onToggleScheduleAlerts = { enabled ->
-                                    viewModel.setScheduleAlertsEnabled(enabled)
-                                    if (enabled &&
-                                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                                        !checkPostNotificationsPermission()
-                                    ) {
-                                        postNotificationsLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                    }
-                                },
+                                onToggleScheduleAlerts = onToggleScheduleAlerts,
                                 onAddSchedule = viewModel::openNewScheduleEditor,
                                 onEditSchedule = viewModel::openEditScheduleEditor,
                                 onToggleScheduleEnabled = viewModel::setScheduleEnabled,
