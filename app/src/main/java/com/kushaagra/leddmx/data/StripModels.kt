@@ -97,6 +97,64 @@ data class QuickScene(
     val kelvin: Int? = null
 )
 
+const val MAX_HARDWARE_SCHEDULES = 16
+
+object TimerAction {
+    const val TURN_OFF = 0
+    const val TURN_ON = 254
+    const val AUTO = 255
+}
+
+object WeekdayMask {
+    const val SUN = 0x01
+    const val MON = 0x02
+    const val TUE = 0x04
+    const val WED = 0x08
+    const val THU = 0x10
+    const val FRI = 0x20
+    const val SAT = 0x40
+    const val EVERY_DAY = 0x7F
+
+    val orderedDays: List<Pair<Int, String>> = listOf(
+        SUN to "S",
+        MON to "M",
+        TUE to "T",
+        WED to "W",
+        THU to "T",
+        FRI to "F",
+        SAT to "S",
+    )
+}
+
+enum class SleepDuration(val minutes: Int, val label: String) {
+    MIN_15(15, "15m"),
+    MIN_30(30, "30m"),
+    MIN_60(60, "60m"),
+}
+
+data class SleepTimerState(
+    val isActive: Boolean = false,
+    val duration: SleepDuration? = null,
+    val remainingSeconds: Int = 0,
+    val currentBrightness: Int = 0,
+)
+
+data class ScheduleItem(
+    val id: Long = 0L,
+    val hour: Int,
+    val minute: Int,
+    val actionCode: Int,
+    val daysBitmask: Int,
+    val isEnabled: Boolean = true,
+)
+
+sealed interface ScheduleSyncState {
+    data object Idle : ScheduleSyncState
+    data class Syncing(val sentCount: Int, val totalCount: Int) : ScheduleSyncState
+    data class Success(val message: String, val timestampMs: Long) : ScheduleSyncState
+    data class Error(val message: String) : ScheduleSyncState
+}
+
 data class StripPreferences(
     val deviceMac: String = DEFAULT_MAC,
     val deviceName: String = DEFAULT_DEVICE_NAME,
@@ -107,7 +165,11 @@ data class StripPreferences(
     val brightness: Int = 84,
     val kelvin: Int = 4200,
     val customSwatches: List<RgbColor> = DEFAULT_SWATCHES,
-    val colorScheme: AppColorScheme = AppColorScheme.PASTEL_CHARCOAL
+    val colorScheme: AppColorScheme = AppColorScheme.PASTEL_CHARCOAL,
+    val activeModeCode: Int = ModeCatalog.AUTO_MODE_CODE,
+    val modeSpeed: Int = 50,
+    val isModeReverse: Boolean = false,
+    val isModePlaying: Boolean = true,
 )
 
 sealed interface BleConnectionState {
@@ -136,5 +198,9 @@ data class HexLogEntry(
 data class StripState(
     val connectionState: BleConnectionState = BleConnectionState.Disconnected,
     val preferences: StripPreferences = StripPreferences(),
-    val hexLog: List<HexLogEntry> = emptyList()
+    val hexLog: List<HexLogEntry> = emptyList(),
+    val favoriteModeCodes: Set<Int> = emptySet(),
+    val schedules: List<ScheduleItem> = emptyList(),
+    val scheduleSyncState: ScheduleSyncState = ScheduleSyncState.Idle,
+    val sleepTimer: SleepTimerState = SleepTimerState(),
 )

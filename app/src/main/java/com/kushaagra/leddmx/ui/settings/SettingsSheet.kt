@@ -57,6 +57,8 @@ import com.kushaagra.leddmx.data.AppColorScheme
 import com.kushaagra.leddmx.data.BleConnectionState
 import com.kushaagra.leddmx.data.HexDirection
 import com.kushaagra.leddmx.data.HexLogEntry
+import com.kushaagra.leddmx.data.RgbColor
+import com.kushaagra.leddmx.data.RgbOrder
 import com.kushaagra.leddmx.data.StripPreferences
 import com.kushaagra.leddmx.ui.theme.LedDmxThemeTokens
 import com.kushaagra.leddmx.ui.theme.LedMonoStyles
@@ -98,6 +100,9 @@ fun SettingsSheet(
     onSendProtocolFrame: (ByteArray, String) -> Unit,
     onSendDimWhite50: () -> Unit,
     onClearHexLog: () -> Unit,
+    onApplyChipConfig: (Int, RgbOrder) -> Unit,
+    onResetChipConfigDefaults: () -> Unit,
+    onSendCalibrationTestColor: (RgbColor, String) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -173,6 +178,15 @@ fun SettingsSheet(
                 onOpenDevicePicker = onOpenDevicePicker,
                 onReconnect = onReconnect,
                 onDisconnect = onDisconnect,
+            )
+
+            // Calibration Wizard Card
+            CalibrationWizardCard(
+                pixelCount = preferences.pixelCount,
+                rgbOrder = preferences.rgbOrder,
+                onApply = onApplyChipConfig,
+                onResetDefaults = onResetChipConfigDefaults,
+                onTestColor = onSendCalibrationTestColor,
             )
 
             // Raw Hex Console Card

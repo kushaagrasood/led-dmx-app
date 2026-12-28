@@ -10,11 +10,18 @@ import com.kushaagra.leddmx.data.AppColorScheme
 import com.kushaagra.leddmx.data.BleConnectionState
 import com.kushaagra.leddmx.data.DEFAULT_DEVICE_NAME
 import com.kushaagra.leddmx.data.DEFAULT_MAC
+import com.kushaagra.leddmx.data.DmxMode
 import com.kushaagra.leddmx.data.HexLogEntry
+import com.kushaagra.leddmx.data.ModeCatalog
+import com.kushaagra.leddmx.data.ModeCategory
 import com.kushaagra.leddmx.data.QuickScene
 import com.kushaagra.leddmx.data.RgbColor
 import com.kushaagra.leddmx.data.RgbOrder
 import com.kushaagra.leddmx.data.ScannedStrip
+import com.kushaagra.leddmx.data.ScheduleItem
+import com.kushaagra.leddmx.data.ScheduleSyncState
+import com.kushaagra.leddmx.data.SleepDuration
+import com.kushaagra.leddmx.data.SleepTimerState
 import com.kushaagra.leddmx.data.StripPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -44,6 +51,16 @@ data class MainUiState(
     val rawHexInput: String = "",
     val rawHexError: String? = null,
     val hasBlePermissions: Boolean = false,
+    val favoriteModeCodes: Set<Int> = emptySet(),
+    val modeSearchQuery: String = "",
+    val selectedModeCategory: ModeCategory? = null,
+    val showFavoritesOnly: Boolean = false,
+    val filteredModes: List<DmxMode> = ModeCatalog.allModes,
+    val schedules: List<ScheduleItem> = emptyList(),
+    val scheduleSyncState: ScheduleSyncState = ScheduleSyncState.Idle,
+    val sleepTimer: SleepTimerState = SleepTimerState(),
+    val isScheduleEditorOpen: Boolean = false,
+    val editingSchedule: ScheduleItem? = null,
 ) {
     val visibleScannedDevices: List<ScannedStrip>
         get() = if (showAllDevices) {
@@ -105,6 +122,11 @@ private data class LocalUiState(
     val rawHexInput: String = "",
     val rawHexError: String? = null,
     val hasBlePermissions: Boolean = false,
+    val modeSearchQuery: String = "",
+    val selectedModeCategory: ModeCategory? = null,
+    val showFavoritesOnly: Boolean = false,
+    val isScheduleEditorOpen: Boolean = false,
+    val editingSchedule: ScheduleItem? = null,
 )
 
 class MainViewModel(
@@ -115,6 +137,7 @@ class MainViewModel(
     private var autoConnectAttempted = false
 
     val quickScenes: List<QuickScene> = DefaultQuickScenes
+    val totalModesCount: Int = ModeCatalog.allModes.size
 
     val uiState: StateFlow<MainUiState> = combine(
         repository.state,
@@ -123,6 +146,12 @@ class MainViewModel(
         repository.scanError,
         localState,
     ) { stripState, isScanning, scannedDevices, scanError, local ->
+        val filteredModes = ModeCatalog.filterModes(
+            query = local.modeSearchQuery,
+            category = local.selectedModeCategory,
+            favoritesOnly = local.showFavoritesOnly,
+            favoriteCodes = stripState.favoriteModeCodes,
+        )
         MainUiState(
             connectionState = stripState.connectionState,
             preferences = stripState.preferences,
@@ -137,6 +166,16 @@ class MainViewModel(
             rawHexInput = local.rawHexInput,
             rawHexError = local.rawHexError,
             hasBlePermissions = local.hasBlePermissions,
+            favoriteModeCodes = stripState.favoriteModeCodes,
+            modeSearchQuery = local.modeSearchQuery,
+            selectedModeCategory = local.selectedModeCategory,
+            showFavoritesOnly = local.showFavoritesOnly,
+            filteredModes = filteredModes,
+            schedules = stripState.schedules,
+            scheduleSyncState = stripState.scheduleSyncState,
+            sleepTimer = stripState.sleepTimer,
+            isScheduleEditorOpen = local.isScheduleEditorOpen,
+            editingSchedule = local.editingSchedule,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -242,6 +281,112 @@ class MainViewModel(
 
     fun removeCustomSwatch(color: RgbColor) {
         repository.removeCustomSwatch(color.clamped())
+    }
+
+    // Modes Browser actions
+    fun onModeSearchQueryChange(query: String) {
+        localState.update { it.copy(modeSearchQuery = query) }
+    }
+
+    fun selectModeCategory(category: ModeCategory?) {
+        localState.update {
+            it.copy(
+                selectedModeCategory = category,
+                showFavoritesOnly = false,
+            )
+        }
+    }
+
+    fun toggleFavoritesOnly() {
+        localState.update {
+            val next = !it.showFavoritesOnly
+            it.copy(
+                showFavoritesOnly = next,
+                selectedModeCategory = if (next) null else it.selectedModeCategory,
+            )
+        }
+    }
+
+    fun selectMode(modeCode: Int) {
+        repository.selectMode(modeCode)
+    }
+
+    fun toggleFavoriteMode(modeCode: Int) {
+        repository.toggleFavoriteMode(modeCode)
+    }
+
+    fun onModeSpeedChange(speed: Int) {
+        repository.setModeSpeed(speed.coerceIn(0, 100), persist = false)
+    }
+
+    fun onModeSpeedChangeFinished(speed: Int) {
+        repository.setModeSpeed(speed.coerceIn(0, 100), persist = true)
+    }
+
+    fun toggleModeDirection() {
+        repository.setModeDirection(!uiState.value.preferences.isModeReverse)
+    }
+
+    fun toggleModePlayPause() {
+        repository.setModePlaying(!uiState.value.preferences.isModePlaying)
+    }
+
+    // Calibration actions
+    fun applyChipConfig(pixelCount: Int, rgbOrder: RgbOrder) {
+        repository.applyChipConfig(
+            pixelCount.coerceIn(LedDmxProtocol.MIN_PIXELS, LedDmxProtocol.MAX_PIXELS),
+            rgbOrder,
+        )
+    }
+
+    fun resetChipConfigDefaults() {
+        repository.resetChipConfigDefaults()
+    }
+
+    fun sendCalibrationTestColor(color: RgbColor, label: String) {
+        repository.sendCalibrationTestColor(color.clamped(), label)
+    }
+
+    // Schedules & Sleep Timer actions
+    fun openNewScheduleEditor() {
+        localState.update { it.copy(isScheduleEditorOpen = true, editingSchedule = null) }
+    }
+
+    fun openEditScheduleEditor(item: ScheduleItem) {
+        localState.update { it.copy(isScheduleEditorOpen = true, editingSchedule = item) }
+    }
+
+    fun closeScheduleEditor() {
+        localState.update { it.copy(isScheduleEditorOpen = false, editingSchedule = null) }
+    }
+
+    fun saveSchedule(item: ScheduleItem) {
+        repository.saveSchedule(item)
+        closeScheduleEditor()
+    }
+
+    fun deleteSchedule(id: Long) {
+        repository.deleteSchedule(id)
+    }
+
+    fun setScheduleEnabled(id: Long, enabled: Boolean) {
+        repository.setScheduleEnabled(id, enabled)
+    }
+
+    fun syncSchedulesToHardware() {
+        repository.syncSchedulesToHardware()
+    }
+
+    fun clearHardwareTimers() {
+        repository.clearHardwareTimers()
+    }
+
+    fun startSleepTimer(duration: SleepDuration) {
+        repository.startSleepTimer(duration)
+    }
+
+    fun cancelSleepTimer() {
+        repository.cancelSleepTimer()
     }
 
     fun setColorScheme(scheme: AppColorScheme) {

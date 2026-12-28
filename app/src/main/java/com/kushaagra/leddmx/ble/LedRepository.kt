@@ -1,16 +1,27 @@
 package com.kushaagra.leddmx.ble
 
 import android.content.Context
+import android.os.SystemClock
 import com.kushaagra.leddmx.data.AppColorScheme
 import com.kushaagra.leddmx.data.BleConnectionState
 import com.kushaagra.leddmx.data.HexDirection
 import com.kushaagra.leddmx.data.HexLogEntry
+import com.kushaagra.leddmx.data.MAX_HARDWARE_SCHEDULES
+import com.kushaagra.leddmx.data.ModeCatalog
 import com.kushaagra.leddmx.data.QuickScene
 import com.kushaagra.leddmx.data.RgbColor
+import com.kushaagra.leddmx.data.RgbOrder
 import com.kushaagra.leddmx.data.ScannedStrip
+import com.kushaagra.leddmx.data.ScheduleItem
+import com.kushaagra.leddmx.data.SleepDuration
 import com.kushaagra.leddmx.data.StripPreferences
 import com.kushaagra.leddmx.data.StripPreferencesStore
 import com.kushaagra.leddmx.data.StripState
+import com.kushaagra.leddmx.data.WeekdayMask
+import com.kushaagra.leddmx.data.db.FavoriteModeEntity
+import com.kushaagra.leddmx.data.db.LedDmxDatabase
+import com.kushaagra.leddmx.data.db.ScheduleEntity
+import java.time.LocalDateTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -27,6 +38,9 @@ class LedRepository private constructor(context: Context) {
     private val appContext: Context = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val preferencesStore = StripPreferencesStore(appContext)
+    private val database = LedDmxDatabase.getInstance(appContext)
+    private val favoriteModeDao = database.favoriteModeDao()
+    private val scheduleDao = database.scheduleDao()
     private val scanner = BleScanner(appContext, scope)
     private val gattClient = LedGattClient(
         context = appContext,
@@ -61,6 +75,47 @@ class LedRepository private constructor(context: Context) {
         sent
     }
 
+    private val sleepFadeController = SleepFadeController(
+        scope = scope,
+        clockMs = { SystemClock.elapsedRealtime() },
+        onSendBrightness = { target ->
+            val clamped = target.coerceIn(
+                LedDmxProtocol.MIN_BRIGHTNESS,
+                LedDmxProtocol.MAX_BRIGHTNESS,
+            )
+            // Stream directly without cancelling the fade or overwriting saved DataStore brightness.
+            enqueueStream(
+                bytes = LedDmxProtocol.brightness(clamped),
+                label = "Sleep Fade $clamped%",
+            )
+        },
+        onCompletePowerOff = {
+            updatePreferencesInMemory { it.copy(isPowerOn = false) }
+            scope.launch {
+                preferencesStore.setPowerOn(false)
+            }
+            enqueueCritical(
+                bytes = LedDmxProtocol.power(false),
+                label = "Sleep Timer Power OFF",
+            )
+        },
+    )
+
+    private val hardwareTimerSync = HardwareTimerSync(
+        isConnected = { _state.value.connectionState is BleConnectionState.Connected },
+        clearPendingStream = { commandQueue.clearPendingStream() },
+        sendCritical = { frame, label -> enqueueCritical(frame, label) },
+        nowProvider = {
+            val now = LocalDateTime.now()
+            LocalTimeSnapshot(
+                currentDayIso = now.dayOfWeek.value, // ISO-8601: Monday=1..Sunday=7
+                hour = now.hour,
+                minute = now.minute,
+                timestampMs = System.currentTimeMillis(),
+            )
+        },
+    )
+
     private val _state = MutableStateFlow(StripState())
     val state: StateFlow<StripState> = _state.asStateFlow()
 
@@ -88,10 +143,37 @@ class LedRepository private constructor(context: Context) {
             var previous: BleConnectionState? = null
             gattClient.connectionState.collect { connectionState ->
                 _state.update { current -> current.copy(connectionState = connectionState) }
+                if (connectionState is BleConnectionState.Disconnected ||
+                    connectionState is BleConnectionState.Error
+                ) {
+                    sleepFadeController.cancel()
+                }
                 if (connectionState != previous) {
                     previous = connectionState
                     logConnectionState(connectionState)
                 }
+            }
+        }
+        scope.launch {
+            favoriteModeDao.observeFavoriteCodes().collect { codes ->
+                _state.update { current -> current.copy(favoriteModeCodes = codes.toSet()) }
+            }
+        }
+        scope.launch {
+            scheduleDao.observeAll().collect { entities ->
+                _state.update { current ->
+                    current.copy(schedules = entities.map { it.toScheduleItem() })
+                }
+            }
+        }
+        scope.launch {
+            hardwareTimerSync.syncState.collect { syncState ->
+                _state.update { current -> current.copy(scheduleSyncState = syncState) }
+            }
+        }
+        scope.launch {
+            sleepFadeController.state.collect { sleepTimer ->
+                _state.update { current -> current.copy(sleepTimer = sleepTimer) }
             }
         }
     }
@@ -137,6 +219,7 @@ class LedRepository private constructor(context: Context) {
     }
 
     fun disconnect() {
+        sleepFadeController.cancel()
         commandQueue.clearPendingStream()
         gattClient.disconnect()
     }
@@ -150,6 +233,9 @@ class LedRepository private constructor(context: Context) {
     }
 
     fun setPower(on: Boolean) {
+        if (!on) {
+            sleepFadeController.cancel()
+        }
         updatePreferencesInMemory { it.copy(isPowerOn = on) }
         scope.launch {
             preferencesStore.setPowerOn(on)
@@ -190,6 +276,7 @@ class LedRepository private constructor(context: Context) {
     }
 
     fun setBrightness(percent: Int, persist: Boolean = false) {
+        sleepFadeController.cancel()
         val clamped = percent.coerceIn(
             LedDmxProtocol.MIN_BRIGHTNESS,
             LedDmxProtocol.MAX_BRIGHTNESS
@@ -207,6 +294,7 @@ class LedRepository private constructor(context: Context) {
     }
 
     fun applyQuickScene(scene: QuickScene) {
+        sleepFadeController.cancel()
         val clampedColor = scene.color.clamped()
         val clampedBrightness = scene.brightness.coerceIn(
             LedDmxProtocol.MIN_BRIGHTNESS,
@@ -309,7 +397,177 @@ class LedRepository private constructor(context: Context) {
         _state.update { current -> current.copy(hexLog = emptyList()) }
     }
 
+    fun selectMode(modeCode: Int) {
+        val clampedCode = modeCode.coerceIn(0, 255)
+        val wasOff = !_state.value.preferences.isPowerOn
+        updatePreferencesInMemory { current ->
+            current.copy(
+                isPowerOn = true,
+                activeModeCode = clampedCode,
+                isModePlaying = true,
+            )
+        }
+        scope.launch {
+            if (wasOff) {
+                preferencesStore.setPowerOn(true)
+            }
+            preferencesStore.setActiveModeAndPlaying(clampedCode, true)
+        }
+        if (wasOff) {
+            enqueueCritical(LedDmxProtocol.power(true), "Mode Power ON")
+        }
+        val modeLabel = ModeCatalog.findByCode(clampedCode)?.badgeLabel ?: "#$clampedCode"
+        enqueueCritical(LedDmxProtocol.mode(clampedCode), "Mode $modeLabel")
+    }
+
+    fun setModeSpeed(speed: Int, persist: Boolean = false) {
+        val clamped = speed.coerceIn(0, 100)
+        updatePreferencesInMemory { it.copy(modeSpeed = clamped) }
+        if (persist) {
+            scope.launch {
+                preferencesStore.setModeSpeed(clamped)
+            }
+        }
+        enqueueStream(
+            bytes = LedDmxProtocol.modeSpeed(clamped),
+            label = "Mode Speed $clamped%",
+        )
+    }
+
+    fun setModeDirection(reverse: Boolean) {
+        updatePreferencesInMemory { it.copy(isModeReverse = reverse) }
+        scope.launch {
+            preferencesStore.setModeDirection(reverse)
+        }
+        enqueueCritical(
+            bytes = LedDmxProtocol.direction(reverse),
+            label = if (reverse) "Direction Reverse" else "Direction Forward",
+        )
+    }
+
+    fun setModePlaying(playing: Boolean) {
+        updatePreferencesInMemory { it.copy(isModePlaying = playing) }
+        scope.launch {
+            preferencesStore.setModePlaying(playing)
+        }
+        // Verified in docs/reference/ModeFragment.java lines 1019-1034: 1 = Play/Resume, 0 = Pause.
+        enqueueCritical(
+            bytes = LedDmxProtocol.playPause(if (playing) 1 else 0),
+            label = if (playing) "Mode Play" else "Mode Pause",
+        )
+    }
+
+    fun toggleFavoriteMode(modeCode: Int) {
+        scope.launch {
+            if (favoriteModeDao.isFavorite(modeCode)) {
+                favoriteModeDao.delete(modeCode)
+            } else {
+                favoriteModeDao.insert(
+                    FavoriteModeEntity(
+                        modeCode = modeCode,
+                        addedAtMs = System.currentTimeMillis(),
+                    )
+                )
+            }
+        }
+    }
+
+    fun applyChipConfig(pixelCount: Int, rgbOrder: RgbOrder) {
+        val clampedPixels = pixelCount.coerceIn(
+            LedDmxProtocol.MIN_PIXELS,
+            LedDmxProtocol.MAX_PIXELS,
+        )
+        updatePreferencesInMemory { current ->
+            current.copy(pixelCount = clampedPixels, rgbOrder = rgbOrder)
+        }
+        scope.launch {
+            preferencesStore.setChipConfig(clampedPixels, rgbOrder)
+        }
+        enqueueCritical(
+            bytes = LedDmxProtocol.chipConfig(clampedPixels, rgbOrder),
+            label = "Chip $clampedPixels px ${rgbOrder.label}",
+        )
+    }
+
+    fun resetChipConfigDefaults() {
+        applyChipConfig(DEFAULT_PIXEL_COUNT, RgbOrder.GRB)
+    }
+
+    fun sendCalibrationTestColor(color: RgbColor, label: String) {
+        val clamped = color.clamped()
+        val wasOff = !_state.value.preferences.isPowerOn
+        if (wasOff) {
+            updatePreferencesInMemory { it.copy(isPowerOn = true) }
+            enqueueCritical(LedDmxProtocol.power(true), "Calibration Power ON")
+        }
+        enqueueCritical(
+            bytes = LedDmxProtocol.staticRgb(clamped),
+            label = "Calibrate $label ${clamped.toHex()}",
+        )
+    }
+
+    fun saveSchedule(item: ScheduleItem) {
+        val sanitized = item.copy(
+            hour = item.hour.coerceIn(0, 23),
+            minute = item.minute.coerceIn(0, 59),
+            actionCode = item.actionCode.coerceIn(0, 255),
+            daysBitmask = item.daysBitmask and WeekdayMask.EVERY_DAY,
+        )
+        scope.launch {
+            if (sanitized.id == 0L) {
+                if (scheduleDao.count() >= MAX_HARDWARE_SCHEDULES) {
+                    appendHexLog(
+                        direction = HexDirection.ERROR,
+                        hex = "--",
+                        label = "Max $MAX_HARDWARE_SCHEDULES hardware schedules reached",
+                    )
+                    return@launch
+                }
+                scheduleDao.insert(sanitized.toEntity())
+            } else {
+                scheduleDao.update(sanitized.toEntity())
+            }
+        }
+    }
+
+    fun deleteSchedule(id: Long) {
+        scope.launch {
+            scheduleDao.deleteById(id)
+        }
+    }
+
+    fun setScheduleEnabled(id: Long, enabled: Boolean) {
+        scope.launch {
+            scheduleDao.setEnabled(id, enabled)
+        }
+    }
+
+    fun syncSchedulesToHardware() {
+        scope.launch {
+            hardwareTimerSync.sync(_state.value.schedules)
+        }
+    }
+
+    fun clearHardwareTimers() {
+        scope.launch {
+            hardwareTimerSync.clearAll()
+        }
+    }
+
+    fun startSleepTimer(duration: SleepDuration) {
+        val currentBrightness = _state.value.preferences.brightness.coerceIn(
+            LedDmxProtocol.MIN_BRIGHTNESS,
+            LedDmxProtocol.MAX_BRIGHTNESS,
+        )
+        sleepFadeController.start(duration, currentBrightness)
+    }
+
+    fun cancelSleepTimer() {
+        sleepFadeController.cancel()
+    }
+
     fun shutdown() {
+        sleepFadeController.cancel()
         scanner.stopScan()
         commandQueue.stop()
         gattClient.shutdown()
@@ -360,7 +618,27 @@ class LedRepository private constructor(context: Context) {
             incoming.colorScheme
         } else {
             current.colorScheme
-        }
+        },
+        activeModeCode = if (incoming.activeModeCode != previous.activeModeCode) {
+            incoming.activeModeCode
+        } else {
+            current.activeModeCode
+        },
+        modeSpeed = if (incoming.modeSpeed != previous.modeSpeed) {
+            incoming.modeSpeed
+        } else {
+            current.modeSpeed
+        },
+        isModeReverse = if (incoming.isModeReverse != previous.isModeReverse) {
+            incoming.isModeReverse
+        } else {
+            current.isModeReverse
+        },
+        isModePlaying = if (incoming.isModePlaying != previous.isModePlaying) {
+            incoming.isModePlaying
+        } else {
+            current.isModePlaying
+        },
     )
 
     private fun updatePreferencesInMemory(transform: (StripPreferences) -> StripPreferences) {
@@ -406,9 +684,28 @@ class LedRepository private constructor(context: Context) {
         }
     }
 
+    private fun ScheduleEntity.toScheduleItem(): ScheduleItem = ScheduleItem(
+        id = id,
+        hour = hour,
+        minute = minute,
+        actionCode = actionCode,
+        daysBitmask = daysBitmask,
+        isEnabled = isEnabled,
+    )
+
+    private fun ScheduleItem.toEntity(): ScheduleEntity = ScheduleEntity(
+        id = id,
+        hour = hour,
+        minute = minute,
+        actionCode = actionCode,
+        daysBitmask = daysBitmask,
+        isEnabled = isEnabled,
+    )
+
     companion object {
         private const val MAX_HEX_LOG_ENTRIES = 50
         private const val MAX_PENDING_LABELS = 64
+        private const val DEFAULT_PIXEL_COUNT = 200
 
         @Volatile
         private var instance: LedRepository? = null

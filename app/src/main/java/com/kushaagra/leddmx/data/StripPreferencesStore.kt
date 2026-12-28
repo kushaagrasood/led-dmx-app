@@ -53,6 +53,48 @@ class StripPreferencesStore(context: Context) {
         }
     }
 
+    suspend fun setChipConfig(pixelCount: Int, rgbOrder: RgbOrder) {
+        val clamped = pixelCount.coerceIn(LedDmxProtocol.MIN_PIXELS, LedDmxProtocol.MAX_PIXELS)
+        dataStore.edit { prefs ->
+            prefs[Keys.PIXEL_COUNT] = clamped
+            prefs[Keys.RGB_ORDER] = rgbOrder.code
+        }
+    }
+
+    suspend fun setActiveModeCode(code: Int) {
+        val clamped = code.coerceIn(0, 255)
+        dataStore.edit { prefs ->
+            prefs[Keys.ACTIVE_MODE_CODE] = clamped
+        }
+    }
+
+    suspend fun setModeSpeed(speed: Int) {
+        val clamped = speed.coerceIn(0, 100)
+        dataStore.edit { prefs ->
+            prefs[Keys.MODE_SPEED] = clamped
+        }
+    }
+
+    suspend fun setModeDirection(reverse: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[Keys.IS_MODE_REVERSE] = reverse
+        }
+    }
+
+    suspend fun setModePlaying(playing: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[Keys.IS_MODE_PLAYING] = playing
+        }
+    }
+
+    suspend fun setActiveModeAndPlaying(code: Int, playing: Boolean) {
+        val clamped = code.coerceIn(0, 255)
+        dataStore.edit { prefs ->
+            prefs[Keys.ACTIVE_MODE_CODE] = clamped
+            prefs[Keys.IS_MODE_PLAYING] = playing
+        }
+    }
+
     suspend fun setPowerOn(on: Boolean) {
         dataStore.edit { prefs ->
             prefs[Keys.POWER_ON] = on
@@ -163,7 +205,11 @@ class StripPreferencesStore(context: Context) {
             kelvin = (this[Keys.KELVIN] ?: defaults.kelvin)
                 .coerceIn(LedDmxProtocol.MIN_KELVIN, LedDmxProtocol.MAX_KELVIN),
             customSwatches = decodeSwatches(this[Keys.CUSTOM_SWATCHES]),
-            colorScheme = AppColorScheme.fromId(this[Keys.COLOR_SCHEME])
+            colorScheme = AppColorScheme.fromId(this[Keys.COLOR_SCHEME]),
+            activeModeCode = (this[Keys.ACTIVE_MODE_CODE] ?: defaults.activeModeCode).coerceIn(0, 255),
+            modeSpeed = (this[Keys.MODE_SPEED] ?: defaults.modeSpeed).coerceIn(0, 100),
+            isModeReverse = this[Keys.IS_MODE_REVERSE] ?: defaults.isModeReverse,
+            isModePlaying = this[Keys.IS_MODE_PLAYING] ?: defaults.isModePlaying,
         )
     }
 
@@ -192,6 +238,10 @@ class StripPreferencesStore(context: Context) {
         val KELVIN = intPreferencesKey("kelvin")
         val CUSTOM_SWATCHES = stringPreferencesKey("custom_swatches")
         val COLOR_SCHEME = stringPreferencesKey("color_scheme")
+        val ACTIVE_MODE_CODE = intPreferencesKey("active_mode_code")
+        val MODE_SPEED = intPreferencesKey("mode_speed")
+        val IS_MODE_REVERSE = booleanPreferencesKey("is_mode_reverse")
+        val IS_MODE_PLAYING = booleanPreferencesKey("is_mode_playing")
     }
 
     companion object {

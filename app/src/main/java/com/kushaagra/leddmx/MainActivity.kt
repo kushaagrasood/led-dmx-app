@@ -46,13 +46,14 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.kushaagra.leddmx.ui.AppTab
 import com.kushaagra.leddmx.ui.MainViewModel
 import com.kushaagra.leddmx.ui.MainViewModelFactory
-import com.kushaagra.leddmx.ui.ModesPlaceholderTab
-import com.kushaagra.leddmx.ui.SchedulePlaceholderTab
 import com.kushaagra.leddmx.ui.SyncPlaceholderTab
 import com.kushaagra.leddmx.ui.color.ColorScreen
 import com.kushaagra.leddmx.ui.components.BottomNavBar
 import com.kushaagra.leddmx.ui.components.DevicePickerSheet
 import com.kushaagra.leddmx.ui.components.TopChrome
+import com.kushaagra.leddmx.ui.modes.ModesScreen
+import com.kushaagra.leddmx.ui.schedule.ScheduleEditorSheet
+import com.kushaagra.leddmx.ui.schedule.ScheduleScreen
 import com.kushaagra.leddmx.ui.settings.SettingsSheet
 import com.kushaagra.leddmx.ui.theme.LedDmxTheme
 import kotlinx.coroutines.launch
@@ -235,9 +236,46 @@ private fun LedDmxApp(
                             showAmbientGlow = false,
                         )
 
-                        AppTab.MODES -> ModesPlaceholderTab()
+                        AppTab.MODES -> ModesScreen(
+                            modes = uiState.filteredModes,
+                            totalModesCount = viewModel.totalModesCount,
+                            activeModeCode = uiState.preferences.activeModeCode,
+                            searchQuery = uiState.modeSearchQuery,
+                            selectedCategory = uiState.selectedModeCategory,
+                            showFavoritesOnly = uiState.showFavoritesOnly,
+                            favoriteModeCodes = uiState.favoriteModeCodes,
+                            modeSpeed = uiState.preferences.modeSpeed,
+                            brightness = uiState.preferences.brightness,
+                            isModeReverse = uiState.preferences.isModeReverse,
+                            isModePlaying = uiState.preferences.isModePlaying,
+                            onSearchQueryChange = viewModel::onModeSearchQueryChange,
+                            onSelectCategory = viewModel::selectModeCategory,
+                            onToggleFavoritesOnly = viewModel::toggleFavoritesOnly,
+                            onSelectMode = viewModel::selectMode,
+                            onToggleFavorite = viewModel::toggleFavoriteMode,
+                            onSpeedChange = viewModel::onModeSpeedChange,
+                            onSpeedChangeFinished = viewModel::onModeSpeedChangeFinished,
+                            onBrightnessChange = viewModel::onBrightnessChange,
+                            onBrightnessChangeFinished = viewModel::onBrightnessChangeFinished,
+                            onToggleDirection = viewModel::toggleModeDirection,
+                            onTogglePlayPause = viewModel::toggleModePlayPause,
+                        )
+
                         AppTab.SYNC -> SyncPlaceholderTab()
-                        AppTab.SCHEDULE -> SchedulePlaceholderTab()
+
+                        AppTab.SCHEDULE -> ScheduleScreen(
+                            schedules = uiState.schedules,
+                            syncState = uiState.scheduleSyncState,
+                            sleepTimer = uiState.sleepTimer,
+                            onStartSleepTimer = viewModel::startSleepTimer,
+                            onCancelSleepTimer = viewModel::cancelSleepTimer,
+                            onAddSchedule = viewModel::openNewScheduleEditor,
+                            onEditSchedule = viewModel::openEditScheduleEditor,
+                            onToggleScheduleEnabled = viewModel::setScheduleEnabled,
+                            onDeleteSchedule = viewModel::deleteSchedule,
+                            onSyncToHardware = viewModel::syncSchedulesToHardware,
+                            onClearHardwareTimers = viewModel::clearHardwareTimers,
+                        )
                     }
                 }
             }
@@ -287,6 +325,17 @@ private fun LedDmxApp(
                     onSendProtocolFrame = viewModel::sendProtocolFrame,
                     onSendDimWhite50 = viewModel::sendDimWhite50,
                     onClearHexLog = viewModel::clearHexLog,
+                    onApplyChipConfig = viewModel::applyChipConfig,
+                    onResetChipConfigDefaults = viewModel::resetChipConfigDefaults,
+                    onSendCalibrationTestColor = viewModel::sendCalibrationTestColor,
+                )
+            }
+
+            if (uiState.isScheduleEditorOpen) {
+                ScheduleEditorSheet(
+                    initialItem = uiState.editingSchedule,
+                    onDismiss = viewModel::closeScheduleEditor,
+                    onSave = viewModel::saveSchedule,
                 )
             }
         }

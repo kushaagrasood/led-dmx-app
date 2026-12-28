@@ -15,9 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -33,21 +31,6 @@ import androidx.compose.ui.unit.dp
 import com.kushaagra.leddmx.ui.theme.LedDmxThemeTokens
 
 @Composable
-fun ModesPlaceholderTab(modifier: Modifier = Modifier) {
-    val extended = LedDmxThemeTokens.extendedColors
-    MilestonePlaceholder(
-        title = "Modes",
-        subtitle = "211 built-in DMX effects",
-        milestoneBadge = "Milestone 2",
-        description = "Searchable catalog covering AUTO plus all 210 numbered LEDDMX-03 patterns with favorites, speed, brightness, direction, and play/pause controls.",
-        icon = Icons.Rounded.AutoAwesome,
-        previewColors = listOf(extended.ledViolet, extended.ledCyan, MaterialTheme.colorScheme.primary),
-        highlights = listOf("Favorites, Chase, Breathing, Rainbow, Strobe", "Speed (0–100) & Direction (0x0D)", "Play / Pause hardware toggle (0x06)"),
-        modifier = modifier,
-    )
-}
-
-@Composable
 fun SyncPlaceholderTab(modifier: Modifier = Modifier) {
     val extended = LedDmxThemeTokens.extendedColors
     MilestonePlaceholder(
@@ -58,21 +41,6 @@ fun SyncPlaceholderTab(modifier: Modifier = Modifier) {
         icon = Icons.Rounded.GraphicEq,
         previewColors = listOf(extended.ledCyan, MaterialTheme.colorScheme.secondary, extended.ledViolet),
         highlights = listOf("4 Strip Mic EQ modes (0x0B) & Sensitivity (0x0C)", "Opt-in Phone Mic FFT beat tracking", "Now Playing album art gradient sync"),
-        modifier = modifier,
-    )
-}
-
-@Composable
-fun SchedulePlaceholderTab(modifier: Modifier = Modifier) {
-    val extended = LedDmxThemeTokens.extendedColors
-    MilestonePlaceholder(
-        title = "Schedules",
-        subtitle = "Hardware timers & sleep fade-out",
-        milestoneBadge = "Milestone 2",
-        description = "Sync up to 16 weekly on-device schedules with automatic clock calibration and smooth software sleep fade-outs.",
-        icon = Icons.Rounded.Schedule,
-        previewColors = listOf(extended.ledSunset, extended.ledWarmWhite, extended.ledCoolBlue),
-        highlights = listOf("15m / 30m / 60m smooth dim-to-off", "16 hardware timer slots (0x8B frames)", "One-tap clock sync commit (0x10)"),
         modifier = modifier,
     )
 }
