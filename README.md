@@ -63,6 +63,22 @@ Download the latest signed APK from [**Releases**](https://github.com/kushaagras
 ## Build From Source
 
 ```bash
-git clone [https://github.com/](https://github.com/)kushaagrasood/led-dmx-app.git
+git clone https://github.com/kushaagrasood/led-dmx-app.git
 cd led-dmx-app
 ./gradlew testDebugUnitTest assembleDebug
+```
+    Debug APK output: app/build/outputs/apk/debug/app-debug.apk.
+
+## Architecture
+
+    Kotlin, Jetpack Compose, Material 3 (Min SDK 26, Target SDK 37), single-activity MVVM with StateFlow.
+
+    Two-lane BleCommandQueue (≥45 ms pacing): FIFO critical lane (power, modes, timers, chip config) + conflated stream lane (wheel/slider drags, FFT frames).
+
+    Persistence: Jetpack DataStore (preferences/last state) + Room (favorites, schedules, custom scenes).
+
+## Disclaimer & License
+
+Independent clean-room open-source project for hardware interoperability. Not affiliated with or endorsed by LED LAMP or any LED strip manufacturer; contains no vendor code.
+
+Licensed under the terms in [LICENSE](LICENSE).
