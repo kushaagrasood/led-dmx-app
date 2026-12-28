@@ -4,6 +4,33 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+fun getGitVersionName(): String = runCatching {
+    val execOutput = providers.exec {
+        workingDir = rootDir
+        commandLine("git", "describe", "--tags", "--abbrev=0")
+        isIgnoreExitValue = true
+    }
+    val exitCode = execOutput.result.get().exitValue
+    val tag = execOutput.standardOutput.asText.get().trim()
+    if (exitCode == 0 && tag.isNotEmpty()) tag.removePrefix("v") else "0.1.0-dev"
+}.getOrDefault("0.1.0-dev")
+
+fun getGitVersionCode(): Int = runCatching {
+    val execOutput = providers.exec {
+        workingDir = rootDir
+        commandLine("git", "rev-list", "--count", "HEAD")
+        isIgnoreExitValue = true
+    }
+    val exitCode = execOutput.result.get().exitValue
+    val count = execOutput.standardOutput.asText.get().trim().toIntOrNull()
+    if (exitCode == 0 && count != null && count > 0) count else 1
+}.getOrDefault(1)
+
+val keystorePathProvider = providers.environmentVariable("KEYSTORE_PATH")
+val keystorePasswordProvider = providers.environmentVariable("KEYSTORE_PASSWORD")
+val keyAliasProvider = providers.environmentVariable("KEY_ALIAS")
+val keyPasswordProvider = providers.environmentVariable("KEY_PASSWORD")
+
 android {
     namespace = "com.kushaagra.leddmx"
     compileSdk {
@@ -14,27 +41,27 @@ android {
         applicationId = "com.kushaagra.leddmx"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = getGitVersionCode()
+        versionName = getGitVersionName()
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
         create("release") {
-            val keystorePath = System.getenv("KEYSTORE_PATH")
+            val keystorePath = keystorePathProvider.orNull
             if (!keystorePath.isNullOrBlank()) {
                 storeFile = file(keystorePath)
-                storePassword = System.getenv("KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("KEY_ALIAS")
-                keyPassword = System.getenv("KEY_PASSWORD")
+                storePassword = keystorePasswordProvider.orNull
+                keyAlias = keyAliasProvider.orNull
+                keyPassword = keyPasswordProvider.orNull
             }
         }
     }
 
     buildTypes {
         release {
-            if (!System.getenv("KEYSTORE_PATH").isNullOrBlank()) {
+            if (!keystorePathProvider.orNull.isNullOrBlank()) {
                 signingConfig = signingConfigs.getByName("release")
             }
             optimization {
@@ -68,6 +95,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.process)
+    implementation(libs.androidx.palette.ktx)
     implementation(libs.kotlinx.coroutines.android)
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

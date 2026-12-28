@@ -37,8 +37,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -48,6 +48,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,7 +61,10 @@ import com.kushaagra.leddmx.data.HexLogEntry
 import com.kushaagra.leddmx.data.RgbColor
 import com.kushaagra.leddmx.data.RgbOrder
 import com.kushaagra.leddmx.data.StripPreferences
+import com.kushaagra.leddmx.ui.components.ExpressiveSectionCard
+import com.kushaagra.leddmx.ui.components.rememberAppHaptics
 import com.kushaagra.leddmx.ui.theme.LedDmxThemeTokens
+import com.kushaagra.leddmx.ui.theme.LedExpressiveStyles
 import com.kushaagra.leddmx.ui.theme.LedMonoStyles
 import com.kushaagra.leddmx.ui.theme.colorSchemeFor
 import java.text.SimpleDateFormat
@@ -105,6 +109,7 @@ fun SettingsSheet(
     onSendCalibrationTestColor: (RgbColor, String) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val haptics = rememberAppHaptics()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -135,7 +140,10 @@ fun SettingsSheet(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 IconButton(
-                    onClick = onDismiss,
+                    onClick = {
+                        haptics.tap()
+                        onDismiss()
+                    },
                     modifier = Modifier.size(48.dp),
                 ) {
                     Icon(
@@ -163,7 +171,12 @@ fun SettingsSheet(
                             ColorSchemeCard(
                                 scheme = scheme,
                                 selected = preferences.colorScheme == scheme,
-                                onClick = { onSelectColorScheme(scheme) },
+                                onClick = {
+                                    if (preferences.colorScheme != scheme) {
+                                        haptics.tap()
+                                    }
+                                    onSelectColorScheme(scheme)
+                                },
                                 modifier = Modifier.weight(1f),
                             )
                         }
@@ -180,7 +193,7 @@ fun SettingsSheet(
                 onDisconnect = onDisconnect,
             )
 
-            // Calibration Wizard Card
+            // Collapsible Calibration Wizard Card (collapsed by default — T-16)
             CalibrationWizardCard(
                 pixelCount = preferences.pixelCount,
                 rgbOrder = preferences.rgbOrder,
@@ -216,12 +229,17 @@ private fun ColorSchemeCard(
     Surface(
         onClick = onClick,
         modifier = modifier.heightIn(min = 84.dp),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(
-            width = if (selected) 2.dp else 1.dp,
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-        ),
+        shape = RoundedCornerShape(20.dp),
+        color = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
+        } else {
+            MaterialTheme.colorScheme.surfaceContainer
+        },
+        border = if (selected) {
+            BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+        } else {
+            null
+        },
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
@@ -278,8 +296,8 @@ private fun ColorSchemeCard(
 
 @Composable
 private fun SwatchDot(
-    fill: androidx.compose.ui.graphics.Color,
-    border: androidx.compose.ui.graphics.Color,
+    fill: Color,
+    border: Color,
 ) {
     Box(
         modifier = Modifier
@@ -298,70 +316,70 @@ private fun HardwareConnectionCard(
     onReconnect: () -> Unit,
     onDisconnect: () -> Unit,
 ) {
+    val haptics = rememberAppHaptics()
     val extended = LedDmxThemeTokens.extendedColors
+    val hasPairedDevice = preferences.deviceMac.isNotBlank()
     val (statusText, statusColor) = when (connectionState) {
         is BleConnectionState.Connected -> "Connected" to extended.bleOnline
         is BleConnectionState.Connecting -> "Connecting…" to extended.bleAmber
         is BleConnectionState.Error -> "Error" to MaterialTheme.colorScheme.error
-        BleConnectionState.Disconnected -> "Disconnected" to MaterialTheme.colorScheme.onSurfaceVariant
+        BleConnectionState.Disconnected -> if (hasPairedDevice) {
+            "Disconnected" to MaterialTheme.colorScheme.onSurfaceVariant
+        } else {
+            "Not paired" to MaterialTheme.colorScheme.onSurfaceVariant
+        }
     }
 
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+    ExpressiveSectionCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = "Hardware & Connection",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = statusText,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = statusColor,
-                )
-            }
+            Text(
+                text = "Hardware & Connection",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = statusText,
+                style = LedExpressiveStyles.badgeCondensed,
+                color = statusColor,
+            )
+        }
 
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = preferences.deviceName,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = preferences.deviceMac,
-                    style = LedMonoStyles.monoSm,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = if (hasPairedDevice) preferences.deviceName else "No strip paired",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = if (hasPairedDevice) preferences.deviceMac else "Not configured",
+                style = LedMonoStyles.monoSm,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                InfoPill("${preferences.pixelCount} px")
-                InfoPill(preferences.rgbOrder.label)
-            }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            InfoPill("${preferences.pixelCount} px")
+            InfoPill(preferences.rgbOrder.label)
+        }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                OutlinedButton(
-                    onClick = onOpenDevicePicker,
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (!hasPairedDevice) {
+                Button(
+                    onClick = {
+                        haptics.tap()
+                        onOpenDevicePicker()
+                    },
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 48.dp),
                     shape = CircleShape,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.BluetoothSearching,
@@ -374,36 +392,76 @@ private fun HardwareConnectionCard(
                         style = MaterialTheme.typography.labelLarge,
                     )
                 }
-
-                if (connectionState is BleConnectionState.Connected ||
-                    connectionState is BleConnectionState.Connecting
+            } else {
+                Surface(
+                    onClick = {
+                        haptics.tap()
+                        onOpenDevicePicker()
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp),
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 ) {
-                    OutlinedButton(
-                        onClick = onDisconnect,
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp),
-                        shape = CircleShape,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    Row(
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.BluetoothSearching,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Devices",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            }
+
+            if (connectionState is BleConnectionState.Connected ||
+                connectionState is BleConnectionState.Connecting
+            ) {
+                Surface(
+                    onClick = {
+                        haptics.tap()
+                        onDisconnect()
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp),
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
                         Text(
                             text = "Disconnect",
                             style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
                     }
-                } else {
-                    Button(
-                        onClick = onReconnect,
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp),
-                        shape = CircleShape,
-                    ) {
-                        Text(
-                            text = "Reconnect",
-                            style = MaterialTheme.typography.labelLarge,
-                        )
-                    }
+                }
+            } else {
+                Button(
+                    onClick = {
+                        haptics.tap()
+                        onReconnect()
+                    },
+                    enabled = hasPairedDevice,
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 48.dp),
+                    shape = CircleShape,
+                ) {
+                    Text(
+                        text = "Reconnect",
+                        style = MaterialTheme.typography.labelLarge,
+                    )
                 }
             }
         }
@@ -415,7 +473,6 @@ private fun InfoPill(text: String) {
     Surface(
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Text(
             text = text,
@@ -437,167 +494,173 @@ private fun RawHexConsoleCard(
     onSendDimWhite50: () -> Unit,
     onClearHexLog: () -> Unit,
 ) {
+    val haptics = rememberAppHaptics()
     val timeFormatter = remember { SimpleDateFormat("HH:mm:ss.SSS", Locale.US) }
 
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+    ExpressiveSectionCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+            Text(
+                text = "Raw Hex Console",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            TextButton(
+                onClick = {
+                    haptics.tap()
+                    onClearHexLog()
+                },
+                modifier = Modifier.heightIn(min = 48.dp),
+                enabled = hexLog.isNotEmpty(),
             ) {
+                Icon(
+                    imageVector = Icons.Rounded.DeleteOutline,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(modifier = Modifier.width(4.dp))
                 Text(
-                    text = "Raw Hex Console",
-                    style = MaterialTheme.typography.titleMedium,
+                    text = "Clear",
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            OutlinedTextField(
+                value = rawHexInput,
+                onValueChange = onRawHexInputChange,
+                modifier = Modifier.weight(1f),
+                textStyle = LedMonoStyles.monoMd.copy(
                     color = MaterialTheme.colorScheme.onSurface,
+                ),
+                placeholder = {
+                    Text(
+                        text = "7B FF 04 01 FF FF FF FF BF",
+                        style = LedMonoStyles.monoSm,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                isError = rawHexError != null,
+                supportingText = if (rawHexError != null) {
+                    { Text(text = rawHexError, style = MaterialTheme.typography.bodySmall) }
+                } else {
+                    null
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Characters,
+                    imeAction = ImeAction.Send,
+                ),
+                keyboardActions = KeyboardActions(onSend = {
+                    haptics.tap()
+                    onSendRawHex()
+                }),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                    unfocusedBorderColor = Color.Transparent,
+                ),
+            )
+
+            Button(
+                onClick = {
+                    haptics.tap()
+                    onSendRawHex()
+                },
+                modifier = Modifier.heightIn(min = 56.dp),
+                shape = RoundedCornerShape(14.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.Send,
+                    contentDescription = "Send hex frame",
+                    modifier = Modifier.size(18.dp),
                 )
-                TextButton(
-                    onClick = onClearHexLog,
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "Send",
+                    style = MaterialTheme.typography.labelLarge,
+                )
+            }
+        }
+
+        // Quick smoke-test chips (includes Dim White 50% (0x09))
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            items(items = SmokeTestCommands, key = { it.label }) { cmd ->
+                Surface(
+                    onClick = {
+                        haptics.tap()
+                        cmd.execute(onSendProtocolFrame, onSendDimWhite50)
+                    },
                     modifier = Modifier.heightIn(min = 48.dp),
-                    enabled = hexLog.isNotEmpty(),
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.DeleteOutline,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = "Clear",
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                OutlinedTextField(
-                    value = rawHexInput,
-                    onValueChange = onRawHexInputChange,
-                    modifier = Modifier.weight(1f),
-                    textStyle = LedMonoStyles.monoMd.copy(
-                        color = MaterialTheme.colorScheme.onSurface,
-                    ),
-                    placeholder = {
-                        Text(
-                            text = "7B FF 04 01 FF FF FF FF BF",
-                            style = LedMonoStyles.monoSm,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                    isError = rawHexError != null,
-                    supportingText = if (rawHexError != null) {
-                        { Text(text = rawHexError, style = MaterialTheme.typography.bodySmall) }
-                    } else {
-                        null
-                    },
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.Characters,
-                        imeAction = ImeAction.Send,
-                    ),
-                    keyboardActions = KeyboardActions(onSend = { onSendRawHex() }),
-                )
-
-                Button(
-                    onClick = onSendRawHex,
-                    modifier = Modifier
-                        .heightIn(min = 56.dp),
-                    shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.Send,
-                        contentDescription = "Send hex frame",
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "Send",
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                }
-            }
-
-            // Quick smoke-test chips (includes Dim White 50% (0x09) per Adjustment #2)
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(items = SmokeTestCommands, key = { it.label }) { cmd ->
-                    Surface(
-                        onClick = { cmd.execute(onSendProtocolFrame, onSendDimWhite50) },
-                        modifier = Modifier.heightIn(min = 48.dp),
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    ) {
-                        Box(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(
-                                text = cmd.label,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                                maxLines = 1,
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Hex log well
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 108.dp, max = 220.dp),
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            ) {
-                if (hexLog.isEmpty()) {
                     Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(20.dp),
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = "No BLE frames logged yet",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            text = cmd.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
                         )
                     }
-                } else {
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        itemsIndexed(
-                            items = hexLog,
-                            key = { index, it -> "${index}_${it.timestampMs}_${it.direction}" },
-                        ) { _, entry ->
-                            HexLogRow(
-                                entry = entry,
-                                formattedTime = timeFormatter.format(Date(entry.timestampMs)),
-                            )
-                        }
+                }
+            }
+        }
+
+        // Hex log well (borderless recessed lowest tonal layer)
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 108.dp, max = 220.dp),
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        ) {
+            if (hexLog.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(20.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "No BLE frames logged yet",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    itemsIndexed(
+                        items = hexLog,
+                        key = { index, it -> "${index}_${it.timestampMs}_${it.direction}" },
+                    ) { _, entry ->
+                        HexLogRow(
+                            entry = entry,
+                            formattedTime = timeFormatter.format(Date(entry.timestampMs)),
+                        )
                     }
                 }
             }

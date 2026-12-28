@@ -1,5 +1,7 @@
 package com.kushaagra.leddmx.ble
 
+import com.kushaagra.leddmx.data.MAX_SLEEP_MINUTES
+import com.kushaagra.leddmx.data.MIN_SLEEP_MINUTES
 import com.kushaagra.leddmx.data.SleepDuration
 import com.kushaagra.leddmx.data.SleepTimerState
 import kotlinx.coroutines.CoroutineScope
@@ -34,13 +36,18 @@ class SleepFadeController(
     private val activeRunId = AtomicLong(0L)
     private var fadeJob: Job? = null
 
-    fun start(duration: SleepDuration, startBrightness: Int) {
+    fun start(duration: SleepDuration, startBrightness: Int) =
+        start(duration.minutes, startBrightness)
+
+    fun start(durationMinutes: Int, startBrightness: Int) {
         val runId: Long
+        val clampedMinutes = durationMinutes.coerceIn(MIN_SLEEP_MINUTES, MAX_SLEEP_MINUTES)
+        val resolvedDuration = SleepDuration.fromMinutes(clampedMinutes)
         val clampedStart = startBrightness.coerceIn(
             LedDmxProtocol.MIN_BRIGHTNESS,
             LedDmxProtocol.MAX_BRIGHTNESS,
         )
-        val totalMs = duration.minutes * 60_000L
+        val totalMs = clampedMinutes * 60_000L
         val startMs = clockMs()
         val endMs = startMs + totalMs
 
@@ -49,14 +56,16 @@ class SleepFadeController(
             fadeJob?.cancel()
             _state.value = SleepTimerState(
                 isActive = true,
-                duration = duration,
-                remainingSeconds = duration.minutes * 60,
+                durationMinutes = clampedMinutes,
+                duration = resolvedDuration,
+                remainingSeconds = clampedMinutes * 60,
                 currentBrightness = clampedStart,
             )
             fadeJob = scope.launch {
                 runFade(
                     runId = runId,
-                    duration = duration,
+                    durationMinutes = clampedMinutes,
+                    duration = resolvedDuration,
                     clampedStart = clampedStart,
                     totalMs = totalMs,
                     endMs = endMs,
@@ -76,7 +85,8 @@ class SleepFadeController(
 
     private suspend fun runFade(
         runId: Long,
-        duration: SleepDuration,
+        durationMinutes: Int,
+        duration: SleepDuration?,
         clampedStart: Int,
         totalMs: Long,
         endMs: Long,
@@ -107,6 +117,7 @@ class SleepFadeController(
             val remainingSeconds = ((remainingMs + 999L) / 1_000L).toInt().coerceAtLeast(1)
             _state.value = SleepTimerState(
                 isActive = true,
+                durationMinutes = durationMinutes,
                 duration = duration,
                 remainingSeconds = remainingSeconds,
                 currentBrightness = targetBrightness,

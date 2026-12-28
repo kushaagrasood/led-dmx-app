@@ -334,6 +334,25 @@ class ScheduleAndSleepTest {
         // Starting above 100 clamps to 100.
         controller.start(SleepDuration.MIN_30, startBrightness = 150)
         assertEquals(100, controller.state.value.currentBrightness)
+        assertEquals(30, controller.state.value.durationMinutes)
+        assertEquals(SleepDuration.MIN_30, controller.state.value.duration)
+        controller.cancel()
+
+        // Custom minutes outside presets set durationMinutes with null preset enum and clamp to 1..180.
+        controller.start(durationMinutes = 90, startBrightness = 50)
+        assertEquals(90, controller.state.value.durationMinutes)
+        assertEquals(null, controller.state.value.duration)
+        assertEquals(90 * 60, controller.state.value.remainingSeconds)
+        controller.cancel()
+
+        controller.start(durationMinutes = 0, startBrightness = 50)
+        assertEquals(1, controller.state.value.durationMinutes)
+        assertEquals(60, controller.state.value.remainingSeconds)
+        controller.cancel()
+
+        controller.start(durationMinutes = 999, startBrightness = 50)
+        assertEquals(180, controller.state.value.durationMinutes)
+        assertEquals(180 * 60, controller.state.value.remainingSeconds)
         controller.cancel()
     }
 }

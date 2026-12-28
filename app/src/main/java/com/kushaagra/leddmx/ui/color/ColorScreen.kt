@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,23 +40,20 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Thermostat
-import androidx.compose.material.icons.rounded.WbSunny
-import androidx.compose.material.icons.rounded.WbTwilight
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -68,26 +66,30 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.kushaagra.leddmx.ble.LedDmxProtocol
 import com.kushaagra.leddmx.data.DEFAULT_SWATCHES
+import com.kushaagra.leddmx.data.DefaultQuickScenes
+import com.kushaagra.leddmx.data.ModeCatalog
 import com.kushaagra.leddmx.data.QuickScene
 import com.kushaagra.leddmx.data.RgbColor
-import com.kushaagra.leddmx.ui.DefaultQuickScenes
+import com.kushaagra.leddmx.data.SceneTargetType
+import com.kushaagra.leddmx.ui.components.ExpressiveSectionCard
+import com.kushaagra.leddmx.ui.components.ExpressiveSlider
+import com.kushaagra.leddmx.ui.components.rememberAppHaptics
 import com.kushaagra.leddmx.ui.theme.LedDmxTheme
 import com.kushaagra.leddmx.ui.theme.LedDmxThemeTokens
+import com.kushaagra.leddmx.ui.theme.LedExpressiveStyles
 import com.kushaagra.leddmx.ui.theme.LedMonoStyles
 import kotlin.math.abs
-import kotlin.math.roundToInt
 
 @Composable
 fun ColorScreen(
@@ -108,7 +110,13 @@ fun ColorScreen(
     onRemoveSwatch: (RgbColor) -> Unit,
     modifier: Modifier = Modifier,
     showAmbientGlow: Boolean = true,
+    bottomBarClearance: Dp = 0.dp,
+    onAddQuickScene: () -> Unit = {},
+    onEditQuickScene: (QuickScene) -> Unit = {},
+    onResetQuickScenes: () -> Unit = {},
+    onResetSwatches: () -> Unit = {},
 ) {
+    val haptics = rememberAppHaptics()
     val activeColor = remember(selectedColor) { Color(selectedColor.toArgbInt()) }
     val clampedBrightness = brightness.coerceIn(
         LedDmxProtocol.MIN_BRIGHTNESS,
@@ -119,6 +127,7 @@ fun ColorScreen(
         LedDmxProtocol.MAX_KELVIN,
     )
     var isKelvinExpanded by rememberSaveable { mutableStateOf(false) }
+    var showResetScenesDialog by rememberSaveable { mutableStateOf(false) }
     val ambientGlow by animateColorAsState(
         targetValue = if (isPowerOn) activeColor.copy(alpha = 0.28f) else Color.Transparent,
         animationSpec = tween(durationMillis = 300, easing = EaseInOut),
@@ -144,7 +153,7 @@ fun ColorScreen(
             }
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp)
-            .padding(top = 8.dp, bottom = 24.dp),
+            .padding(top = 8.dp, bottom = bottomBarClearance + 24.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         // Screen header
@@ -156,7 +165,7 @@ fun ColorScreen(
             )
             Text(
                 text = "RGBIC desk strip control",
-                style = MaterialTheme.typography.bodyMedium,
+                style = LedExpressiveStyles.editorialSubtitle,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -180,8 +189,7 @@ fun ColorScreen(
 
             Surface(
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
@@ -193,7 +201,11 @@ fun ColorScreen(
                             .size(12.dp)
                             .clip(CircleShape)
                             .background(activeColor)
-                            .border(1.dp, Color.White.copy(alpha = 0.2f), CircleShape),
+                            .border(
+                                width = 1.dp,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f),
+                                shape = CircleShape,
+                            ),
                     )
                     Text(
                         text = "${selectedColor.toHex()} · ${selectedColor.toRgbLabel()}",
@@ -204,53 +216,44 @@ fun ColorScreen(
             }
         }
 
-        // Elevated Control Card: Brightness slider
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                BrightnessSliderSection(
-                    brightness = clampedBrightness,
-                    activeColor = activeColor,
-                    onBrightnessChange = onBrightnessChange,
-                    onBrightnessChangeFinished = onBrightnessChangeFinished,
-                )
-            }
-        }
-
-        // Quick Scenes 4-tile row
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(
-                text = "Quick Scenes",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-
+        // Elevated Tonal Card: Brightness slider (1..100 strictly clamped)
+        ExpressiveSectionCard(verticalSpacing = 6.dp) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                quickScenes.forEach { scene ->
-                    val isSelected = isPowerOn &&
-                        abs(clampedBrightness - scene.brightness) <= 2 &&
-                        colorsMatch(selectedColor, scene.color)
-                    QuickSceneTile(
-                        scene = scene,
-                        selected = isSelected,
-                        onClick = { onApplyQuickScene(scene) },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
+                Text(
+                    text = "Brightness",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = "$clampedBrightness%",
+                    style = LedMonoStyles.monoMd,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
             }
+
+            ExpressiveSlider(
+                value = clampedBrightness,
+                valueRange = LedDmxProtocol.MIN_BRIGHTNESS..LedDmxProtocol.MAX_BRIGHTNESS,
+                onValueChange = { next ->
+                    onBrightnessChange(
+                        next.coerceIn(LedDmxProtocol.MIN_BRIGHTNESS, LedDmxProtocol.MAX_BRIGHTNESS),
+                    )
+                },
+                onValueChangeFinished = { next ->
+                    onBrightnessChangeFinished(
+                        next.coerceIn(LedDmxProtocol.MIN_BRIGHTNESS, LedDmxProtocol.MAX_BRIGHTNESS),
+                    )
+                },
+                activeColor = activeColor,
+                contentDescription = "Brightness, $clampedBrightness percent",
+            )
         }
 
-        // Custom Swatches horizontal row
+        // Editable Quick Scenes 2-column grid (T-14)
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -258,10 +261,169 @@ fun ColorScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    text = "Custom Swatches",
+                    text = "Quick Scenes",
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    TextButton(
+                        onClick = {
+                            haptics.tap()
+                            showResetScenesDialog = true
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text(
+                            text = "Reset",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+
+                    Surface(
+                        onClick = {
+                            haptics.tap()
+                            onAddQuickScene()
+                        },
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .semantics {
+                                role = Role.Button
+                                contentDescription = "Create a new quick scene"
+                            },
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Add,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                text = "New",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (quickScenes.isEmpty()) {
+                ExpressiveSectionCard {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = "No quick scenes saved",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "Create a custom scene or restore the built-in presets.",
+                            style = LedExpressiveStyles.editorialSubtitle,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Button(
+                            onClick = {
+                                haptics.confirm()
+                                onResetQuickScenes()
+                            },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                            shape = CircleShape,
+                        ) {
+                            Text(
+                                text = "Restore Defaults",
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                        }
+                    }
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    quickScenes.chunked(2).forEach { pair ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            pair.forEach { scene ->
+                                val isSelected = isPowerOn && when (scene.targetType) {
+                                    SceneTargetType.SOLID_RGB -> {
+                                        abs(clampedBrightness - scene.brightness.coerceIn(1, 100)) <= 2 &&
+                                            colorsMatch(selectedColor, scene.color)
+                                    }
+                                    SceneTargetType.KELVIN -> {
+                                        val targetK = scene.kelvin
+                                        targetK != null &&
+                                            abs(clampedBrightness - scene.brightness.coerceIn(1, 100)) <= 2 &&
+                                            abs(clampedKelvin - targetK) <= 80 &&
+                                            colorsMatch(selectedColor, LedDmxProtocol.kelvinToRgb(targetK))
+                                    }
+                                    SceneTargetType.DMX_MODE -> false
+                                }
+                                QuickSceneCard(
+                                    scene = scene,
+                                    selected = isSelected,
+                                    onApply = { onApplyQuickScene(scene) },
+                                    onEdit = { onEditQuickScene(scene) },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            if (pair.size == 1) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Custom Swatches horizontal row
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = "Custom Swatches",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    TextButton(
+                        onClick = {
+                            haptics.confirm()
+                            onResetSwatches()
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Text(
+                            text = "Reset",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
                 Text(
                     text = "Tap to apply · Hold to remove",
                     style = MaterialTheme.typography.bodySmall,
@@ -279,89 +441,134 @@ fun ColorScreen(
         }
 
         // Collapsible White Kelvin card (default collapsed)
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        ExpressiveSectionCard(
+            contentPadding = PaddingValues(0.dp),
+            verticalSpacing = 0.dp,
         ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .semantics { role = Role.Button }
-                        .clickable { isKelvinExpanded = !isKelvinExpanded }
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Thermostat,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Text(
-                        text = "White Kelvin",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Surface(
-                        shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    ) {
-                        Text(
-                            text = "${clampedKelvin}K",
-                            style = LedMonoStyles.monoMd,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                            maxLines = 1,
-                        )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 56.dp)
+                    .semantics { role = Role.Button }
+                    .clickable {
+                        haptics.tap()
+                        isKelvinExpanded = !isKelvinExpanded
                     }
-                    Icon(
-                        imageVector = if (isKelvinExpanded) {
-                            Icons.Rounded.ExpandLess
-                        } else {
-                            Icons.Rounded.ExpandMore
-                        },
-                        contentDescription = if (isKelvinExpanded) {
-                            "Collapse White Kelvin"
-                        } else {
-                            "Expand White Kelvin"
-                        },
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(22.dp),
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Thermostat,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp),
+                )
+                Text(
+                    text = "White Kelvin",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                ) {
+                    Text(
+                        text = "${clampedKelvin}K",
+                        style = LedMonoStyles.monoMd,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        maxLines = 1,
                     )
                 }
+                Icon(
+                    imageVector = if (isKelvinExpanded) {
+                        Icons.Rounded.ExpandLess
+                    } else {
+                        Icons.Rounded.ExpandMore
+                    },
+                    contentDescription = if (isKelvinExpanded) {
+                        "Collapse White Kelvin"
+                    } else {
+                        "Expand White Kelvin"
+                    },
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp),
+                )
+            }
 
-                AnimatedVisibility(
-                    visible = isKelvinExpanded,
-                    enter = expandVertically() + fadeIn(),
-                    exit = shrinkVertically() + fadeOut(),
+            AnimatedVisibility(
+                visible = isKelvinExpanded,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut(),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                    ) {
-                        KelvinSliderSection(
-                            kelvin = clampedKelvin,
-                            onKelvinChange = onKelvinChange,
-                            onKelvinChangeFinished = onKelvinChangeFinished,
-                        )
-                    }
+                    KelvinSliderSection(
+                        kelvin = clampedKelvin,
+                        onKelvinChange = onKelvinChange,
+                        onKelvinChangeFinished = onKelvinChangeFinished,
+                    )
                 }
             }
         }
     }
+
+    if (showResetScenesDialog) {
+        AlertDialog(
+            onDismissRequest = { showResetScenesDialog = false },
+            title = {
+                Text(
+                    text = "Reset Quick Scenes?",
+                    style = MaterialTheme.typography.headlineMedium,
+                )
+            },
+            text = {
+                Text(
+                    text = "This replaces your custom scenes with the 4 built-in presets.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        haptics.tap()
+                        showResetScenesDialog = false
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text(
+                        text = "Cancel",
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        haptics.confirm()
+                        showResetScenesDialog = false
+                        onResetQuickScenes()
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Text(
+                        text = "Reset",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            },
+        )
+    }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun KelvinSliderSection(
     kelvin: Int,
@@ -369,50 +576,24 @@ private fun KelvinSliderSection(
     onKelvinChangeFinished: (Int) -> Unit,
 ) {
     val extended = LedDmxThemeTokens.extendedColors
-    val kelvinThumbBorder = remember(kelvin) {
-        Color(LedDmxProtocol.kelvinToRgb(kelvin).toArgbInt())
-    }
     val kelvinGradient = remember(extended) {
         Brush.horizontalGradient(
             listOf(extended.ledSunset, extended.ledWarmWhite, extended.ledCoolBlue),
         )
     }
 
-    val latestKelvin = remember { mutableIntStateOf(kelvin) }
-    SideEffect { latestKelvin.intValue = kelvin }
-
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Slider(
-            value = kelvin.toFloat(),
-            onValueChange = {
-                val next = it.roundToInt().coerceIn(LedDmxProtocol.MIN_KELVIN, LedDmxProtocol.MAX_KELVIN)
-                latestKelvin.intValue = next
-                onKelvinChange(next)
+        ExpressiveSlider(
+            value = kelvin.coerceIn(LedDmxProtocol.MIN_KELVIN, LedDmxProtocol.MAX_KELVIN),
+            valueRange = LedDmxProtocol.MIN_KELVIN..LedDmxProtocol.MAX_KELVIN,
+            onValueChange = { next ->
+                onKelvinChange(next.coerceIn(LedDmxProtocol.MIN_KELVIN, LedDmxProtocol.MAX_KELVIN))
             },
-            onValueChangeFinished = {
-                onKelvinChangeFinished(
-                    latestKelvin.intValue.coerceIn(LedDmxProtocol.MIN_KELVIN, LedDmxProtocol.MAX_KELVIN),
-                )
+            onValueChangeFinished = { next ->
+                onKelvinChangeFinished(next.coerceIn(LedDmxProtocol.MIN_KELVIN, LedDmxProtocol.MAX_KELVIN))
             },
-            valueRange = LedDmxProtocol.MIN_KELVIN.toFloat()..LedDmxProtocol.MAX_KELVIN.toFloat(),
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .semantics {
-                    contentDescription = "White Kelvin temperature, $kelvin Kelvin"
-                },
-            thumb = {
-                TactileSliderThumb(borderColor = kelvinThumbBorder)
-            },
-            track = {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(12.dp)
-                        .clip(CircleShape)
-                        .background(kelvinGradient),
-                )
-            },
+            activeBrush = kelvinGradient,
+            contentDescription = "White Kelvin, $kelvin Kelvin",
         )
 
         Row(
@@ -433,160 +614,158 @@ private fun KelvinSliderSection(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun BrightnessSliderSection(
-    brightness: Int,
-    activeColor: Color,
-    onBrightnessChange: (Int) -> Unit,
-    onBrightnessChangeFinished: (Int) -> Unit,
-) {
-    val clamped = brightness.coerceIn(LedDmxProtocol.MIN_BRIGHTNESS, LedDmxProtocol.MAX_BRIGHTNESS)
-    val latestBrightness = remember { mutableIntStateOf(clamped) }
-    SideEffect { latestBrightness.intValue = clamped }
-    val fraction = (clamped - LedDmxProtocol.MIN_BRIGHTNESS).toFloat() /
-        (LedDmxProtocol.MAX_BRIGHTNESS - LedDmxProtocol.MIN_BRIGHTNESS).toFloat()
-
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = "Brightness",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = "$clamped%",
-                style = LedMonoStyles.monoMd,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-        }
-
-        Slider(
-            value = clamped.toFloat(),
-            onValueChange = {
-                // Hardware safety: never send 0 brightness (causes firmware wrap glitch).
-                val next = it.roundToInt().coerceIn(LedDmxProtocol.MIN_BRIGHTNESS, LedDmxProtocol.MAX_BRIGHTNESS)
-                latestBrightness.intValue = next
-                onBrightnessChange(next)
-            },
-            onValueChangeFinished = {
-                onBrightnessChangeFinished(
-                    latestBrightness.intValue.coerceIn(LedDmxProtocol.MIN_BRIGHTNESS, LedDmxProtocol.MAX_BRIGHTNESS),
-                )
-            },
-            valueRange = LedDmxProtocol.MIN_BRIGHTNESS.toFloat()..LedDmxProtocol.MAX_BRIGHTNESS.toFloat(),
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .semantics {
-                    contentDescription = "Brightness, $clamped percent"
-                },
-            thumb = {
-                TactileSliderThumb(borderColor = activeColor)
-            },
-            track = {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(12.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(fraction.coerceIn(0f, 1f))
-                            .height(12.dp)
-                            .clip(CircleShape)
-                            .background(activeColor),
-                    )
-                }
-            },
-        )
-    }
-}
-
-@Composable
-private fun TactileSliderThumb(borderColor: Color) {
-    val extended = LedDmxThemeTokens.extendedColors
-    Box(
-        modifier = Modifier
-            .size(24.dp)
-            .clip(CircleShape)
-            .background(extended.thumbFill)
-            .border(width = 3.dp, color = borderColor, shape = CircleShape),
-    )
-}
-
-@Composable
-private fun QuickSceneTile(
+private fun QuickSceneCard(
     scene: QuickScene,
     selected: Boolean,
-    onClick: () -> Unit,
+    onApply: () -> Unit,
+    onEdit: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val haptics = rememberAppHaptics()
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.95f else 1f,
+        targetValue = if (pressed) 0.96f else 1f,
         animationSpec = tween(durationMillis = 100, easing = EaseOut),
         label = "sceneScale",
     )
-    val sceneColor = remember(scene.color) { Color(scene.color.toArgbInt()) }
-    val icon = sceneIcon(scene.id)
+
+    val safeBrightness = scene.brightness.coerceIn(
+        LedDmxProtocol.MIN_BRIGHTNESS,
+        LedDmxProtocol.MAX_BRIGHTNESS,
+    )
+    val subtitle = remember(scene) {
+        when (scene.targetType) {
+            SceneTargetType.KELVIN -> "${scene.kelvin ?: 4200}K · $safeBrightness%"
+            SceneTargetType.DMX_MODE -> {
+                val code = scene.modeCode ?: ModeCatalog.AUTO_MODE_CODE
+                val badge = if (code == ModeCatalog.AUTO_MODE_CODE) {
+                    "AUTO"
+                } else {
+                    "DMX #${code.toString().padStart(3, '0')}"
+                }
+                "$badge · $safeBrightness%"
+            }
+            SceneTargetType.SOLID_RGB -> "${scene.color.toHex()} · $safeBrightness%"
+        }
+    }
+
+    val swatchBrush = remember(scene) {
+        when (scene.targetType) {
+            SceneTargetType.DMX_MODE -> {
+                val raw = ModeCatalog.findByCode(scene.modeCode ?: ModeCatalog.AUTO_MODE_CODE)
+                    ?.previewColors
+                    ?.map { Color(it.toArgbInt()) }
+                    .orEmpty()
+                when (raw.size) {
+                    0 -> Brush.horizontalGradient(listOf(Color(0xFFDCC487), Color(0xFF80DEEA)))
+                    1 -> Brush.horizontalGradient(listOf(raw[0], raw[0].copy(alpha = 0.72f)))
+                    else -> Brush.horizontalGradient(raw)
+                }
+            }
+            SceneTargetType.KELVIN -> {
+                val kColor = Color(LedDmxProtocol.kelvinToRgb(scene.kelvin ?: 4200).toArgbInt())
+                Brush.horizontalGradient(listOf(kColor, kColor))
+            }
+            SceneTargetType.SOLID_RGB -> {
+                val c = Color(scene.color.toArgbInt())
+                Brush.horizontalGradient(listOf(c, c))
+            }
+        }
+    }
 
     Surface(
-        onClick = onClick,
-        interactionSource = interactionSource,
         modifier = modifier
-            .heightIn(min = 76.dp)
+            .heightIn(min = 104.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             }
+            .clip(RoundedCornerShape(22.dp))
             .semantics {
                 role = Role.Button
-                contentDescription = "${scene.label} scene, ${scene.brightness}% brightness"
-            },
-        shape = RoundedCornerShape(16.dp),
+                contentDescription = "${scene.label} scene, $subtitle. Tap to apply, long press to edit."
+            }
+            .combinedClickable(
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = {
+                    haptics.tap()
+                    onApply()
+                },
+                onLongClick = {
+                    haptics.longPress()
+                    onEdit()
+                },
+            ),
+        shape = RoundedCornerShape(22.dp),
         color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.62f)
         } else {
             MaterialTheme.colorScheme.surfaceContainer
         },
-        border = BorderStroke(
-            width = if (selected) 1.5.dp else 1.dp,
-            color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-        ),
+        border = if (selected) {
+            BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+        } else {
+            null
+        },
     ) {
         Column(
-            modifier = Modifier.padding(vertical = 12.dp, horizontal = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(32.dp)
-                    .clip(CircleShape)
-                    .background(sceneColor.copy(alpha = 0.22f)),
-                contentAlignment = Alignment.Center,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = sceneColor,
-                    modifier = Modifier.size(18.dp),
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(12.dp)
+                        .clip(CircleShape)
+                        .background(swatchBrush)
+                        .border(
+                            width = 0.75.dp,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f),
+                            shape = CircleShape,
+                        ),
                 )
+                IconButton(
+                    onClick = {
+                        haptics.tap()
+                        onEdit()
+                    },
+                    modifier = Modifier.size(48.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Edit,
+                        contentDescription = "Edit ${scene.label} scene",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
+
             Text(
                 text = scene.label,
-                style = MaterialTheme.typography.labelMedium,
+                style = LedExpressiveStyles.cardTitleBold,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(end = 10.dp),
+            )
+            Text(
+                text = subtitle,
+                style = LedMonoStyles.monoSm,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(end = 10.dp),
             )
         }
     }
@@ -601,7 +780,7 @@ private fun CustomSwatchesRow(
     onRemoveSwatch: (RgbColor) -> Unit,
     onAddSwatch: () -> Unit,
 ) {
-    val haptic = LocalHapticFeedback.current
+    val haptics = rememberAppHaptics()
 
     LazyRow(
         contentPadding = PaddingValues(vertical = 2.dp),
@@ -611,6 +790,11 @@ private fun CustomSwatchesRow(
         items(items = swatches, key = { it.toHex() }) { swatch ->
             val color = remember(swatch) { Color(swatch.toArgbInt()) }
             val isSelected = colorsMatch(swatch, selectedColor)
+            val innerRingColor = if (color.luminance() > 0.55f) {
+                Color.Black.copy(alpha = 0.45f)
+            } else {
+                Color.White.copy(alpha = 0.7f)
+            }
 
             Box(
                 modifier = Modifier
@@ -618,11 +802,11 @@ private fun CustomSwatchesRow(
                     .clip(CircleShape)
                     .background(color)
                     .border(
-                        width = if (isSelected) 3.dp else 1.dp,
+                        width = if (isSelected) 3.dp else 1.5.dp,
                         color = if (isSelected) {
                             MaterialTheme.colorScheme.primary
                         } else {
-                            Color.White.copy(alpha = 0.2f)
+                            MaterialTheme.colorScheme.onSurface.copy(alpha = 0.26f)
                         },
                         shape = CircleShape,
                     )
@@ -631,18 +815,37 @@ private fun CustomSwatchesRow(
                         contentDescription = "Apply swatch ${swatch.toHex()}. Long press to remove."
                     }
                     .combinedClickable(
-                        onClick = { onSelectSwatch(swatch) },
+                        onClick = {
+                            haptics.tap()
+                            onSelectSwatch(swatch)
+                        },
                         onLongClick = {
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            haptics.longPress()
                             onRemoveSwatch(swatch)
                         },
                     ),
-            )
+            ) {
+                if (isSelected) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(3.dp)
+                            .border(
+                                width = 1.5.dp,
+                                color = innerRingColor,
+                                shape = CircleShape,
+                            ),
+                    )
+                }
+            }
         }
 
         item(key = "add_swatch_button") {
             Surface(
-                onClick = onAddSwatch,
+                onClick = {
+                    haptics.tap()
+                    onAddSwatch()
+                },
                 modifier = Modifier
                     .size(48.dp)
                     .semantics {
@@ -651,7 +854,6 @@ private fun CustomSwatchesRow(
                     },
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
@@ -664,14 +866,6 @@ private fun CustomSwatchesRow(
             }
         }
     }
-}
-
-private fun sceneIcon(sceneId: String): ImageVector = when (sceneId) {
-    "focus" -> Icons.Rounded.WbSunny
-    "gaming" -> Icons.Rounded.SportsEsports
-    "sunset" -> Icons.Rounded.WbTwilight
-    "night" -> Icons.Rounded.Bedtime
-    else -> Icons.Rounded.WbSunny
 }
 
 private fun colorsMatch(a: RgbColor, b: RgbColor): Boolean =

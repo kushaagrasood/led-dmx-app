@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.kushaagra.leddmx.data.RgbColor
+import com.kushaagra.leddmx.ui.components.rememberAppHaptics
 import com.kushaagra.leddmx.ui.theme.LedDmxTheme
 import com.kushaagra.leddmx.ui.theme.LedDmxThemeTokens
 import kotlin.math.atan2
@@ -62,6 +63,8 @@ fun ColorWheel(
     modifier: Modifier = Modifier,
 ) {
     val extended = LedDmxThemeTokens.extendedColors
+    val haptics = rememberAppHaptics()
+    val currentHaptics by rememberUpdatedState(haptics)
     val currentOnChange by rememberUpdatedState(onColorChange)
     val currentOnFinished by rememberUpdatedState(onColorChangeFinished)
 
@@ -116,6 +119,7 @@ fun ColorWheel(
 
                         var latest = pointToRgb(down.position, center, wheelRadius)
                         down.consume()
+                        currentHaptics.tap()
                         currentOnChange(latest)
 
                         while (true) {
@@ -126,9 +130,9 @@ fun ColorWheel(
                                 currentOnFinished(latest)
                                 break
                             }
+                            change.consume()
                             if (change.position != change.previousPosition) {
                                 latest = pointToRgb(change.position, center, wheelRadius)
-                                change.consume()
                                 currentOnChange(latest)
                             }
                         }

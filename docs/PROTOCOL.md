@@ -25,8 +25,8 @@ All standard frames start with `0x7B` (`123`) and end with `0xBF` (`191`). Timer
 | Mode Speed | `7B FF 02 [spd] FF 00 FF FF BF` | `spd` = `0..100` |
 | Play / Pause | `7B FF 06 [state] FF FF FF FF BF` | `0x01` = Pause, `0x00` = Play / Resume (verified on `LEDDMX-03-6BC8` hardware) |
 | Direction | `7B FF 0D [dir] FF FF FF FF BF` | `0x00` forward, `0x01` reverse (applies to custom DIY `0x0E` modes only; built-in `1..210` DMX patterns use separate Forward/Backward mode codes) |
-| Hardware Mic EQ | `7B FF 0B [mode] [ch] FF FF FF BF` | `mode` = `1..4`, `ch` = `0x00` (Voice) or `0x01` (Music) |
-| Mic Sensitivity | `7B FF 0C [sens] [ch] FF FF FF BF` | `sens` = `0..100`, `ch` = `0x00` (Voice) or `0x01` (Music) |
+| Hardware Mic EQ | `7B FF 0B [mode] [ch] FF FF FF BF` | `mode` = `1..4`; `ch = 0x00` = physical onboard microphone (reacts directly to ambient sound on `LEDDMX-03-6BC8`), `ch = 0x01` = app-driven music mode (expects continuous `src = 1` amplitude frames; does not react to room noise standalone) |
+| Mic Sensitivity | `7B FF 0C [sens] [ch] FF FF FF BF` | `sens` = `0..100`; `ch = 0x00` = physical onboard microphone, `ch = 0x01` = app-driven music mode (expects continuous `src = 1` amplitude frames) |
 | Chip Config (`SETPIX` + Sort) | `7B FF 05 04 [hi] [lo] [sort] FF BF` | `pix` = `1..1024` big-endian (`hi = pix >> 8`, `lo = pix & 0xFF`); `GRB` = `3` |
 | Custom Color Slot | `7B [pos] 0E [flag] [R] [G] [B] [len] BF` | `pos` = `1..len`, `flag` = `0xFE` (jump) or `0xFD` (gradual) |
 | Custom Mode / Cycle | `7B FF 13 [mode] FF FF FF FF BF` | Cycle trigger: `7B FF 0F 01 FF FF FF FF BF` |

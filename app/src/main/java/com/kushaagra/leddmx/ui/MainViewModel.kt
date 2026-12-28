@@ -7,23 +7,32 @@ import androidx.lifecycle.viewModelScope
 import com.kushaagra.leddmx.ble.LedDmxProtocol
 import com.kushaagra.leddmx.ble.LedRepository
 import com.kushaagra.leddmx.data.AppColorScheme
+import com.kushaagra.leddmx.data.BeatPalette
 import com.kushaagra.leddmx.data.BleConnectionState
 import com.kushaagra.leddmx.data.DEFAULT_DEVICE_NAME
 import com.kushaagra.leddmx.data.DEFAULT_MAC
+import com.kushaagra.leddmx.data.DefaultQuickScenes
 import com.kushaagra.leddmx.data.DmxMode
 import com.kushaagra.leddmx.data.HexLogEntry
+import com.kushaagra.leddmx.data.MAX_SLEEP_MINUTES
+import com.kushaagra.leddmx.data.MIN_SLEEP_MINUTES
 import com.kushaagra.leddmx.data.ModeCatalog
 import com.kushaagra.leddmx.data.ModeCategory
 import com.kushaagra.leddmx.data.QuickScene
 import com.kushaagra.leddmx.data.RgbColor
 import com.kushaagra.leddmx.data.RgbOrder
 import com.kushaagra.leddmx.data.ScannedStrip
+import com.kushaagra.leddmx.data.ScheduleAlertEvent
 import com.kushaagra.leddmx.data.ScheduleItem
 import com.kushaagra.leddmx.data.ScheduleSyncState
 import com.kushaagra.leddmx.data.SleepDuration
 import com.kushaagra.leddmx.data.SleepTimerState
+import com.kushaagra.leddmx.data.StripMicEqMode
 import com.kushaagra.leddmx.data.StripPreferences
+import com.kushaagra.leddmx.data.SyncState
+import com.kushaagra.leddmx.data.SyncTab
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -56,11 +65,19 @@ data class MainUiState(
     val selectedModeCategory: ModeCategory? = null,
     val showFavoritesOnly: Boolean = false,
     val filteredModes: List<DmxMode> = ModeCatalog.allModes,
+    val quickScenes: List<QuickScene> = DefaultQuickScenes,
+    val isQuickSceneEditorOpen: Boolean = false,
+    val editingQuickScene: QuickScene? = null,
     val schedules: List<ScheduleItem> = emptyList(),
     val scheduleSyncState: ScheduleSyncState = ScheduleSyncState.Idle,
     val sleepTimer: SleepTimerState = SleepTimerState(),
     val isScheduleEditorOpen: Boolean = false,
     val editingSchedule: ScheduleItem? = null,
+    val canScheduleExactAlarms: Boolean = true,
+    val selectedSyncTab: SyncTab = SyncTab.STRIP_MIC,
+    val syncState: SyncState = SyncState(),
+    val hasRecordAudioPermission: Boolean = false,
+    val hasPostNotificationsPermission: Boolean = false,
 ) {
     val visibleScannedDevices: List<ScannedStrip>
         get() = if (showAllDevices) {
@@ -69,37 +86,6 @@ data class MainUiState(
             scannedDevices.filter { it.isLedDmx }
         }
 }
-
-val DefaultQuickScenes: List<QuickScene> = listOf(
-    QuickScene(
-        id = "focus",
-        label = "Focus",
-        color = LedDmxProtocol.kelvinToRgb(5200),
-        brightness = 85,
-        kelvin = 5200,
-    ),
-    QuickScene(
-        id = "gaming",
-        label = "Gaming",
-        color = RgbColor(0x80, 0xDE, 0xEA),
-        brightness = 90,
-        kelvin = null,
-    ),
-    QuickScene(
-        id = "sunset",
-        label = "Sunset",
-        color = RgbColor(0xFF, 0xB4, 0xAB),
-        brightness = 70,
-        kelvin = null,
-    ),
-    QuickScene(
-        id = "night",
-        label = "Night",
-        color = LedDmxProtocol.kelvinToRgb(2700),
-        brightness = 15,
-        kelvin = 2700,
-    ),
-)
 
 private fun defaultPreferences(): StripPreferences = StripPreferences(
     deviceMac = DEFAULT_MAC,
@@ -125,8 +111,13 @@ private data class LocalUiState(
     val modeSearchQuery: String = "",
     val selectedModeCategory: ModeCategory? = null,
     val showFavoritesOnly: Boolean = false,
+    val isQuickSceneEditorOpen: Boolean = false,
+    val editingQuickScene: QuickScene? = null,
     val isScheduleEditorOpen: Boolean = false,
     val editingSchedule: ScheduleItem? = null,
+    val selectedSyncTab: SyncTab = SyncTab.STRIP_MIC,
+    val hasRecordAudioPermission: Boolean = false,
+    val hasPostNotificationsPermission: Boolean = false,
 )
 
 class MainViewModel(
@@ -136,8 +127,8 @@ class MainViewModel(
     private val localState = MutableStateFlow(LocalUiState())
     private var autoConnectAttempted = false
 
-    val quickScenes: List<QuickScene> = DefaultQuickScenes
     val totalModesCount: Int = ModeCatalog.allModes.size
+    val scheduleAlerts: SharedFlow<ScheduleAlertEvent> = repository.scheduleAlerts
 
     val uiState: StateFlow<MainUiState> = combine(
         repository.state,
@@ -171,11 +162,19 @@ class MainViewModel(
             selectedModeCategory = local.selectedModeCategory,
             showFavoritesOnly = local.showFavoritesOnly,
             filteredModes = filteredModes,
+            quickScenes = stripState.quickScenes,
+            isQuickSceneEditorOpen = local.isQuickSceneEditorOpen,
+            editingQuickScene = local.editingQuickScene,
             schedules = stripState.schedules,
             scheduleSyncState = stripState.scheduleSyncState,
             sleepTimer = stripState.sleepTimer,
             isScheduleEditorOpen = local.isScheduleEditorOpen,
             editingSchedule = local.editingSchedule,
+            canScheduleExactAlarms = stripState.canScheduleExactAlarms,
+            selectedSyncTab = local.selectedSyncTab,
+            syncState = stripState.syncState,
+            hasRecordAudioPermission = local.hasRecordAudioPermission,
+            hasPostNotificationsPermission = local.hasPostNotificationsPermission,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -189,6 +188,22 @@ class MainViewModel(
             autoConnectAttempted = true
             repository.autoConnectLastDevice()
         }
+    }
+
+    fun onRecordAudioPermissionUpdated(granted: Boolean) {
+        localState.update { it.copy(hasRecordAudioPermission = granted) }
+    }
+
+    fun onPostNotificationsPermissionUpdated(granted: Boolean) {
+        localState.update { it.copy(hasPostNotificationsPermission = granted) }
+    }
+
+    fun refreshNotificationAccessState() {
+        repository.refreshNotificationAccessState()
+    }
+
+    fun refreshExactAlarmPermissionState() {
+        repository.refreshExactAlarmPermissionState()
     }
 
     fun selectTab(tab: AppTab) {
@@ -232,6 +247,7 @@ class MainViewModel(
 
     fun reconnectLastDevice() {
         val prefs = uiState.value.preferences
+        if (prefs.deviceMac.isBlank()) return
         repository.connectToDevice(prefs.deviceMac, prefs.deviceName)
     }
 
@@ -271,8 +287,35 @@ class MainViewModel(
         repository.setBrightness(percent.coerceIn(1, 100), persist = true)
     }
 
+    // Quick Scenes CRUD & Apply (T-14)
     fun applyQuickScene(scene: QuickScene) {
         repository.applyQuickScene(scene)
+    }
+
+    fun openNewQuickSceneEditor() {
+        localState.update { it.copy(isQuickSceneEditorOpen = true, editingQuickScene = null) }
+    }
+
+    fun openEditQuickSceneEditor(scene: QuickScene) {
+        localState.update { it.copy(isQuickSceneEditorOpen = true, editingQuickScene = scene) }
+    }
+
+    fun closeQuickSceneEditor() {
+        localState.update { it.copy(isQuickSceneEditorOpen = false, editingQuickScene = null) }
+    }
+
+    fun saveQuickScene(scene: QuickScene) {
+        repository.saveQuickScene(scene)
+        closeQuickSceneEditor()
+    }
+
+    fun deleteQuickScene(id: Long) {
+        repository.deleteQuickScene(id)
+        closeQuickSceneEditor()
+    }
+
+    fun resetQuickScenesToDefaults() {
+        repository.resetQuickScenesToDefaults()
     }
 
     fun addCustomSwatch(color: RgbColor) {
@@ -281,6 +324,10 @@ class MainViewModel(
 
     fun removeCustomSwatch(color: RgbColor) {
         repository.removeCustomSwatch(color.clamped())
+    }
+
+    fun resetCustomSwatchesToDefaults() {
+        repository.resetCustomSwatchesToDefaults()
     }
 
     // Modes Browser actions
@@ -385,8 +432,65 @@ class MainViewModel(
         repository.startSleepTimer(duration)
     }
 
+    fun startSleepTimerMinutes(minutes: Int) {
+        repository.startSleepTimerMinutes(minutes.coerceIn(MIN_SLEEP_MINUTES, MAX_SLEEP_MINUTES))
+    }
+
     fun cancelSleepTimer() {
         repository.cancelSleepTimer()
+    }
+
+    fun setScheduleAlertsEnabled(enabled: Boolean) {
+        repository.setScheduleAlertsEnabled(enabled)
+    }
+
+    // Audio & Media Sync actions (T-17: single controller onboard mic ch 0x00)
+    fun selectSyncTab(tab: SyncTab) {
+        localState.update { it.copy(selectedSyncTab = tab) }
+    }
+
+    fun activateStripMic(eqMode: StripMicEqMode) {
+        repository.activateStripMic(eqMode)
+    }
+
+    fun onStripMicSensitivityChange(sensitivity: Int) {
+        repository.setStripMicSensitivity(sensitivity.coerceIn(0, 100), persist = false)
+    }
+
+    fun onStripMicSensitivityChangeFinished(sensitivity: Int) {
+        repository.setStripMicSensitivity(sensitivity.coerceIn(0, 100), persist = true)
+    }
+
+    fun exitStripMicToStaticRgb() {
+        repository.exitStripMicToStaticRgb()
+    }
+
+    fun exitStripMicToDmxMode() {
+        repository.exitStripMicToDmxMode()
+    }
+
+    fun startPhoneMicSync() {
+        repository.startPhoneMicSync()
+    }
+
+    fun stopPhoneMicSync() {
+        repository.stopPhoneMicSync()
+    }
+
+    fun selectBeatPalette(palette: BeatPalette) {
+        repository.setBeatPalette(palette)
+    }
+
+    fun onBeatReactivityChange(reactivity: Int) {
+        repository.setBeatReactivity(reactivity.coerceIn(0, 100), persist = false)
+    }
+
+    fun onBeatReactivityChangeFinished(reactivity: Int) {
+        repository.setBeatReactivity(reactivity.coerceIn(0, 100), persist = true)
+    }
+
+    fun setNowPlayingSyncEnabled(enabled: Boolean) {
+        repository.setNowPlayingSyncEnabled(enabled)
     }
 
     fun setColorScheme(scheme: AppColorScheme) {

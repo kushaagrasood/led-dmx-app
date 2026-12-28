@@ -26,13 +26,11 @@ import androidx.compose.material.icons.rounded.BluetoothConnected
 import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -42,7 +40,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -50,6 +47,7 @@ import com.kushaagra.leddmx.data.BleConnectionState
 import com.kushaagra.leddmx.data.ScannedStrip
 import com.kushaagra.leddmx.data.StripPreferences
 import com.kushaagra.leddmx.ui.theme.LedDmxThemeTokens
+import com.kushaagra.leddmx.ui.theme.LedExpressiveStyles
 import com.kushaagra.leddmx.ui.theme.LedMonoStyles
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -71,6 +69,7 @@ fun DevicePickerSheet(
     onDisconnect: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val haptics = rememberAppHaptics()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -110,33 +109,43 @@ fun DevicePickerSheet(
                 Spacer(modifier = Modifier.width(8.dp))
 
                 if (isScanning) {
-                    OutlinedButton(
-                        onClick = onStopScan,
+                    Surface(
+                        onClick = {
+                            haptics.tap()
+                            onStopScan()
+                        },
                         modifier = Modifier.heightIn(min = 48.dp),
                         shape = CircleShape,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     ) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(16.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Icon(
-                            imageVector = Icons.Rounded.Stop,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = "Stop",
-                            style = MaterialTheme.typography.labelLarge,
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Icon(
+                                imageVector = Icons.Rounded.Stop,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = "Stop",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
                     }
                 } else {
                     Button(
                         onClick = {
+                            haptics.tap()
                             if (hasBlePermissions) onStartScan() else onRequestPermissions()
                         },
                         modifier = Modifier.heightIn(min = 48.dp),
@@ -157,12 +166,11 @@ fun DevicePickerSheet(
                 }
             }
 
-            // Show all devices toggle (Adjustment #1)
+            // Show all devices toggle
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             ) {
                 Row(
                     modifier = Modifier
@@ -187,7 +195,10 @@ fun DevicePickerSheet(
                     Spacer(modifier = Modifier.width(12.dp))
                     Switch(
                         checked = showAllDevices,
-                        onCheckedChange = onToggleShowAll,
+                        onCheckedChange = { next ->
+                            haptics.tap()
+                            onToggleShowAll(next)
+                        },
                         colors = SwitchDefaults.colors(
                             checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
                             checkedTrackColor = MaterialTheme.colorScheme.primary,
@@ -203,9 +214,8 @@ fun DevicePickerSheet(
             if (!hasBlePermissions) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f),
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
@@ -222,7 +232,10 @@ fun DevicePickerSheet(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Button(
-                            onClick = onRequestPermissions,
+                            onClick = {
+                                haptics.tap()
+                                onRequestPermissions()
+                            },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 48.dp),
@@ -251,7 +264,7 @@ fun DevicePickerSheet(
             if (!scanError.isNullOrBlank()) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                     color = MaterialTheme.colorScheme.errorContainer,
                 ) {
                     Text(
@@ -269,9 +282,8 @@ fun DevicePickerSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 128.dp),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(22.dp),
                     color = MaterialTheme.colorScheme.surfaceContainer,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 ) {
                     Column(
                         modifier = Modifier
@@ -339,6 +351,7 @@ fun DevicePickerSheet(
                             isConnected = isConnected,
                             isConnecting = isConnecting,
                             onClick = {
+                                haptics.tap()
                                 if (hasBlePermissions) {
                                     onConnectDevice(device.mac, device.name)
                                 } else {
@@ -362,43 +375,44 @@ private fun SavedStripCard(
     onDisconnect: () -> Unit,
     onRequestPermissions: () -> Unit,
 ) {
+    val haptics = rememberAppHaptics()
     val extended = LedDmxThemeTokens.extendedColors
-    val isConnectedToSaved = connectionState is BleConnectionState.Connected &&
+    val hasPairedDevice = preferences.deviceMac.isNotBlank()
+    val isConnectedToSaved = hasPairedDevice &&
+        connectionState is BleConnectionState.Connected &&
         connectionState.mac.equals(preferences.deviceMac, ignoreCase = true)
-    val isConnectingToSaved = connectionState is BleConnectionState.Connecting &&
+    val isConnectingToSaved = hasPairedDevice &&
+        connectionState is BleConnectionState.Connecting &&
         connectionState.mac.equals(preferences.deviceMac, ignoreCase = true)
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (isConnectedToSaved) extended.bleOnline.copy(alpha = 0.6f) else MaterialTheme.colorScheme.outlineVariant,
-        ),
+        border = if (isConnectedToSaved) {
+            BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+        } else {
+            null
+        },
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
+        if (!hasPairedDevice) {
             Row(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Surface(
                     modifier = Modifier.size(44.dp),
                     shape = CircleShape,
-                    color = if (isConnectedToSaved) extended.bleOnlineContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
-                            imageVector = if (isConnectedToSaved) Icons.Rounded.BluetoothConnected else Icons.Rounded.Bluetooth,
+                            imageVector = Icons.AutoMirrored.Rounded.BluetoothSearching,
                             contentDescription = null,
-                            tint = if (isConnectedToSaved) extended.onBleOnlineContainer else MaterialTheme.colorScheme.primary,
+                            tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(22.dp),
                         )
                     }
@@ -406,65 +420,118 @@ private fun SavedStripCard(
 
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = preferences.deviceName,
+                        text = "No strip paired yet",
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = preferences.deviceMac,
-                        style = LedMonoStyles.monoSm,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    val statusLabel = when {
-                        isConnectedToSaved -> "Connected · Saved strip"
-                        isConnectingToSaved -> "Connecting…"
-                        else -> "Saved strip"
-                    }
-                    Text(
-                        text = statusLabel,
+                        text = "Tap Scan and pick your LEDDMX strip below",
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (isConnectedToSaved) extended.bleOnline else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
-
-            Spacer(modifier = Modifier.width(10.dp))
-
-            if (isConnectedToSaved || isConnectingToSaved) {
-                OutlinedButton(
-                    onClick = onDisconnect,
-                    modifier = Modifier.heightIn(min = 48.dp),
-                    shape = CircleShape,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                    ),
-                    contentPadding = PaddingValues(horizontal = 14.dp),
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.LinkOff,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "Disconnect",
-                        style = MaterialTheme.typography.labelLarge,
-                    )
+                    Surface(
+                        modifier = Modifier.size(44.dp),
+                        shape = CircleShape,
+                        color = if (isConnectedToSaved) extended.bleOnlineContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = if (isConnectedToSaved) Icons.Rounded.BluetoothConnected else Icons.Rounded.Bluetooth,
+                                contentDescription = null,
+                                tint = if (isConnectedToSaved) extended.onBleOnlineContainer else MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(22.dp),
+                            )
+                        }
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = preferences.deviceName,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = preferences.deviceMac,
+                            style = LedMonoStyles.monoSm,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        val statusLabel = when {
+                            isConnectedToSaved -> "Connected · Saved strip"
+                            isConnectingToSaved -> "Connecting…"
+                            else -> "Saved strip"
+                        }
+                        Text(
+                            text = statusLabel,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (isConnectedToSaved) extended.bleOnline else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
-            } else {
-                Button(
-                    onClick = { if (hasBlePermissions) onConnect() else onRequestPermissions() },
-                    modifier = Modifier.heightIn(min = 48.dp),
-                    shape = CircleShape,
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                ) {
-                    Text(
-                        text = "Connect",
-                        style = MaterialTheme.typography.labelLarge,
-                    )
+
+                Spacer(modifier = Modifier.width(10.dp))
+
+                if (isConnectedToSaved || isConnectingToSaved) {
+                    Surface(
+                        onClick = {
+                            haptics.tap()
+                            onDisconnect()
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.LinkOff,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Disconnect",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                } else {
+                    Button(
+                        onClick = {
+                            haptics.tap()
+                            if (hasBlePermissions) onConnect() else onRequestPermissions()
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                        shape = CircleShape,
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                    ) {
+                        Text(
+                            text = "Connect",
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
                 }
             }
         }
@@ -490,12 +557,13 @@ private fun ScannedDeviceRow(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 64.dp),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(
-            width = if (isConnected) 1.5.dp else 1.dp,
-            color = if (isConnected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-        ),
+        border = if (isConnected) {
+            BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+        } else {
+            null
+        },
     ) {
         Row(
             modifier = Modifier
@@ -527,7 +595,7 @@ private fun ScannedDeviceRow(
                         ) {
                             Text(
                                 text = "LEDDMX",
-                                style = MaterialTheme.typography.labelSmall,
+                                style = LedExpressiveStyles.badgeCondensed,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                             )
@@ -560,7 +628,6 @@ private fun ScannedDeviceRow(
             Surface(
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                border = BorderStroke(1.dp, Color.Transparent),
             ) {
                 Text(
                     text = "${device.rssi} dBm",

@@ -117,6 +117,7 @@ class StripPreferencesStore(context: Context) {
         )
         dataStore.edit { prefs ->
             prefs[Keys.BRIGHTNESS] = clamped
+            prefs[Keys.RESTORE_FULL_BRIGHTNESS_ON_POWER_ON] = false
         }
     }
 
@@ -160,29 +161,130 @@ class StripPreferencesStore(context: Context) {
         }
     }
 
+    suspend fun resetCustomSwatchesToDefaults() {
+        dataStore.edit { prefs ->
+            prefs.remove(Keys.CUSTOM_SWATCHES)
+        }
+    }
+
     suspend fun setColorScheme(scheme: AppColorScheme) {
         dataStore.edit { prefs ->
             prefs[Keys.COLOR_SCHEME] = scheme.id
         }
     }
 
+    suspend fun setStripMicEqMode(mode: StripMicEqMode) {
+        dataStore.edit { prefs ->
+            prefs[Keys.STRIP_MIC_EQ_MODE] = mode.code
+        }
+    }
+
+    suspend fun setStripMicMusicChannel(isMusicChannel: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[Keys.STRIP_MIC_MUSIC_CHANNEL] = isMusicChannel
+        }
+    }
+
+    suspend fun setStripMicSensitivity(sensitivity: Int) {
+        val clamped = sensitivity.coerceIn(0, 100)
+        dataStore.edit { prefs ->
+            prefs[Keys.STRIP_MIC_SENSITIVITY] = clamped
+        }
+    }
+
+    suspend fun setBeatPalette(palette: BeatPalette) {
+        dataStore.edit { prefs ->
+            prefs[Keys.BEAT_PALETTE] = palette.id
+        }
+    }
+
+    suspend fun setBeatReactivity(reactivity: Int) {
+        val clamped = reactivity.coerceIn(0, 100)
+        dataStore.edit { prefs ->
+            prefs[Keys.BEAT_REACTIVITY] = clamped
+        }
+    }
+
+    suspend fun setScheduleAlertsEnabled(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[Keys.SCHEDULE_ALERTS_ENABLED] = enabled
+        }
+    }
+
+    suspend fun setActiveLightSource(source: ActiveLightSource) {
+        dataStore.edit { prefs ->
+            prefs[Keys.ACTIVE_LIGHT_SOURCE] = source.id
+        }
+    }
+
+    suspend fun setRestoreFullBrightnessOnPowerOn(restore: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[Keys.RESTORE_FULL_BRIGHTNESS_ON_POWER_ON] = restore
+        }
+    }
+
+    suspend fun setQuickScenesSeeded(seeded: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[Keys.QUICK_SCENES_SEEDED] = seeded
+        }
+    }
+
+    suspend fun wakePowerOnWithFullBrightness() {
+        dataStore.edit { prefs ->
+            prefs[Keys.POWER_ON] = true
+            prefs[Keys.BRIGHTNESS] = LedDmxProtocol.MAX_BRIGHTNESS
+            prefs[Keys.RESTORE_FULL_BRIGHTNESS_ON_POWER_ON] = false
+        }
+    }
+
+    suspend fun completeSleepPowerOff() {
+        dataStore.edit { prefs ->
+            prefs[Keys.POWER_ON] = false
+            prefs[Keys.RESTORE_FULL_BRIGHTNESS_ON_POWER_ON] = true
+        }
+    }
+
+    suspend fun setPowerOffAndClearRestore() {
+        dataStore.edit { prefs ->
+            prefs[Keys.POWER_ON] = false
+            prefs[Keys.RESTORE_FULL_BRIGHTNESS_ON_POWER_ON] = false
+        }
+    }
+
     suspend fun applyQuickScene(scene: QuickScene) {
-        val clampedColor = scene.color.clamped()
         val clampedBrightness = scene.brightness.coerceIn(
             LedDmxProtocol.MIN_BRIGHTNESS,
             LedDmxProtocol.MAX_BRIGHTNESS
         )
+        val resolvedKelvin = scene.kelvin?.coerceIn(
+            LedDmxProtocol.MIN_KELVIN,
+            LedDmxProtocol.MAX_KELVIN
+        )
+        val resolvedColor = if (scene.targetType == SceneTargetType.KELVIN && resolvedKelvin != null) {
+            LedDmxProtocol.kelvinToRgb(resolvedKelvin)
+        } else {
+            scene.color.clamped()
+        }
+        val targetSource = if (scene.targetType == SceneTargetType.DMX_MODE) {
+            ActiveLightSource.DMX_MODE
+        } else {
+            ActiveLightSource.SOLID_COLOR
+        }
         dataStore.edit { prefs ->
             prefs[Keys.POWER_ON] = true
-            prefs[Keys.COLOR_R] = clampedColor.r
-            prefs[Keys.COLOR_G] = clampedColor.g
-            prefs[Keys.COLOR_B] = clampedColor.b
+            prefs[Keys.RESTORE_FULL_BRIGHTNESS_ON_POWER_ON] = false
+            prefs[Keys.COLOR_R] = resolvedColor.r
+            prefs[Keys.COLOR_G] = resolvedColor.g
+            prefs[Keys.COLOR_B] = resolvedColor.b
             prefs[Keys.BRIGHTNESS] = clampedBrightness
-            if (scene.kelvin != null) {
-                prefs[Keys.KELVIN] = scene.kelvin.coerceIn(
-                    LedDmxProtocol.MIN_KELVIN,
-                    LedDmxProtocol.MAX_KELVIN
-                )
+            prefs[Keys.ACTIVE_LIGHT_SOURCE] = targetSource.id
+            if (resolvedKelvin != null) {
+                prefs[Keys.KELVIN] = resolvedKelvin
+            }
+            if (scene.targetType == SceneTargetType.DMX_MODE && scene.modeCode != null) {
+                prefs[Keys.ACTIVE_MODE_CODE] = scene.modeCode.coerceIn(0, 255)
+                prefs[Keys.MODE_SPEED] = scene.modeSpeed.coerceIn(0, 100)
+                prefs[Keys.IS_MODE_PLAYING] = true
             }
         }
     }
@@ -210,6 +312,20 @@ class StripPreferencesStore(context: Context) {
             modeSpeed = (this[Keys.MODE_SPEED] ?: defaults.modeSpeed).coerceIn(0, 100),
             isModeReverse = this[Keys.IS_MODE_REVERSE] ?: defaults.isModeReverse,
             isModePlaying = this[Keys.IS_MODE_PLAYING] ?: defaults.isModePlaying,
+            stripMicEqMode = StripMicEqMode.fromCode(
+                this[Keys.STRIP_MIC_EQ_MODE] ?: defaults.stripMicEqMode.code
+            ),
+            stripMicMusicChannel = this[Keys.STRIP_MIC_MUSIC_CHANNEL] ?: defaults.stripMicMusicChannel,
+            stripMicSensitivity = (this[Keys.STRIP_MIC_SENSITIVITY] ?: defaults.stripMicSensitivity)
+                .coerceIn(0, 100),
+            beatPalette = BeatPalette.fromId(this[Keys.BEAT_PALETTE]),
+            beatReactivity = (this[Keys.BEAT_REACTIVITY] ?: defaults.beatReactivity)
+                .coerceIn(0, 100),
+            scheduleAlertsEnabled = this[Keys.SCHEDULE_ALERTS_ENABLED] ?: defaults.scheduleAlertsEnabled,
+            activeLightSource = ActiveLightSource.fromId(this[Keys.ACTIVE_LIGHT_SOURCE]),
+            restoreFullBrightnessOnPowerOn = this[Keys.RESTORE_FULL_BRIGHTNESS_ON_POWER_ON]
+                ?: defaults.restoreFullBrightnessOnPowerOn,
+            quickScenesSeeded = this[Keys.QUICK_SCENES_SEEDED] ?: defaults.quickScenesSeeded,
         )
     }
 
@@ -242,6 +358,16 @@ class StripPreferencesStore(context: Context) {
         val MODE_SPEED = intPreferencesKey("mode_speed")
         val IS_MODE_REVERSE = booleanPreferencesKey("is_mode_reverse")
         val IS_MODE_PLAYING = booleanPreferencesKey("is_mode_playing")
+        val STRIP_MIC_EQ_MODE = intPreferencesKey("strip_mic_eq_mode")
+        val STRIP_MIC_MUSIC_CHANNEL = booleanPreferencesKey("strip_mic_music_channel")
+        val STRIP_MIC_SENSITIVITY = intPreferencesKey("strip_mic_sensitivity")
+        val BEAT_PALETTE = stringPreferencesKey("beat_palette")
+        val BEAT_REACTIVITY = intPreferencesKey("beat_reactivity")
+        val SCHEDULE_ALERTS_ENABLED = booleanPreferencesKey("schedule_alerts_enabled")
+        val ACTIVE_LIGHT_SOURCE = stringPreferencesKey("active_light_source")
+        val RESTORE_FULL_BRIGHTNESS_ON_POWER_ON =
+            booleanPreferencesKey("restore_full_brightness_on_power_on")
+        val QUICK_SCENES_SEEDED = booleanPreferencesKey("quick_scenes_seeded")
     }
 
     companion object {

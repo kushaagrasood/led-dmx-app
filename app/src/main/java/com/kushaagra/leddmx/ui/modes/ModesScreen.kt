@@ -7,7 +7,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,20 +35,16 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarOutline
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -59,6 +54,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -66,16 +62,19 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.kushaagra.leddmx.ble.LedDmxProtocol
 import com.kushaagra.leddmx.data.DmxMode
 import com.kushaagra.leddmx.data.ModeCatalog
 import com.kushaagra.leddmx.data.ModeCategory
 import com.kushaagra.leddmx.data.RgbColor
+import com.kushaagra.leddmx.ui.components.ExpressiveSectionCard
+import com.kushaagra.leddmx.ui.components.ExpressiveSlider
+import com.kushaagra.leddmx.ui.components.rememberAppHaptics
 import com.kushaagra.leddmx.ui.theme.LedDmxTheme
-import com.kushaagra.leddmx.ui.theme.LedDmxThemeTokens
+import com.kushaagra.leddmx.ui.theme.LedExpressiveStyles
 import com.kushaagra.leddmx.ui.theme.LedMonoStyles
-import kotlin.math.roundToInt
 
 @Composable
 fun ModesScreen(
@@ -100,7 +99,9 @@ fun ModesScreen(
     onBrightnessChangeFinished: (Int) -> Unit,
     onTogglePlayPause: () -> Unit,
     modifier: Modifier = Modifier,
+    bottomBarClearance: Dp = 0.dp,
 ) {
+    val haptics = rememberAppHaptics()
     val activeModeBadge = remember(activeModeCode) {
         ModeCatalog.findByCode(activeModeCode)?.badgeLabel
             ?: if (activeModeCode == ModeCatalog.AUTO_MODE_CODE) "AUTO" else "#$activeModeCode"
@@ -124,12 +125,12 @@ fun ModesScreen(
                 )
                 Text(
                     text = "$totalModesCount RGBIC lighting effects",
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = LedExpressiveStyles.editorialSubtitle,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
 
-            // Search bar
+            // Borderless tonal search bar
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = onSearchQueryChange,
@@ -138,7 +139,7 @@ fun ModesScreen(
                     .padding(horizontal = 16.dp)
                     .heightIn(min = 52.dp),
                 singleLine = true,
-                shape = RoundedCornerShape(12.dp),
+                shape = CircleShape,
                 textStyle = MaterialTheme.typography.bodyMedium,
                 placeholder = {
                     Text(
@@ -159,7 +160,10 @@ fun ModesScreen(
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
                         IconButton(
-                            onClick = { onSearchQueryChange("") },
+                            onClick = {
+                                haptics.tap()
+                                onSearchQueryChange("")
+                            },
                             modifier = Modifier.size(48.dp),
                         ) {
                             Icon(
@@ -171,10 +175,10 @@ fun ModesScreen(
                     }
                 },
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     focusedBorderColor = MaterialTheme.colorScheme.primary,
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                    unfocusedBorderColor = Color.Transparent,
                     focusedTextColor = MaterialTheme.colorScheme.onSurface,
                     unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
                 ),
@@ -182,7 +186,7 @@ fun ModesScreen(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Category filter chips
+            // Category filter chips (borderless tonal when unselected)
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -191,14 +195,20 @@ fun ModesScreen(
                     ModeFilterChip(
                         label = "All",
                         selected = !showFavoritesOnly && selectedCategory == null,
-                        onClick = { onSelectCategory(null) },
+                        onClick = {
+                            haptics.tap()
+                            onSelectCategory(null)
+                        },
                     )
                 }
                 item(key = "filter_favorites") {
                     ModeFilterChip(
                         label = "Favorites",
                         selected = showFavoritesOnly,
-                        onClick = onToggleFavoritesOnly,
+                        onClick = {
+                            haptics.tap()
+                            onToggleFavoritesOnly()
+                        },
                         leadingIcon = if (showFavoritesOnly) Icons.Rounded.Star else Icons.Rounded.StarOutline,
                     )
                 }
@@ -209,27 +219,32 @@ fun ModesScreen(
                     ModeFilterChip(
                         label = category.label,
                         selected = !showFavoritesOnly && selectedCategory == category,
-                        onClick = { onSelectCategory(category) },
+                        onClick = {
+                            haptics.tap()
+                            onSelectCategory(category)
+                        },
                     )
                 }
             }
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Grid or Empty state
+            // Grid or Empty state — padded above both the ModesFloatingToolbar and detached BottomNavBar
+            val scrollBottomClearance = (if (isTuneExpanded) 356.dp else 96.dp) + bottomBarClearance
             if (modes.isEmpty()) {
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
-                        .padding(bottom = if (isTuneExpanded) 324.dp else 96.dp),
+                        .padding(bottom = scrollBottomClearance),
                     contentAlignment = Alignment.TopCenter,
                 ) {
                     EmptyModesCard(
                         showFavoritesOnly = showFavoritesOnly,
                         hasSearchQuery = searchQuery.isNotBlank(),
                         onResetFilters = {
+                            haptics.tap()
                             onSearchQueryChange("")
                             onSelectCategory(null)
                         },
@@ -245,7 +260,7 @@ fun ModesScreen(
                         start = 16.dp,
                         end = 16.dp,
                         top = 2.dp,
-                        bottom = if (isTuneExpanded) 324.dp else 96.dp,
+                        bottom = scrollBottomClearance,
                     ),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -258,15 +273,21 @@ fun ModesScreen(
                             mode = mode,
                             isSelected = mode.code == activeModeCode,
                             isFavorite = mode.code in favoriteModeCodes,
-                            onClick = { onSelectMode(mode.code) },
-                            onToggleFavorite = { onToggleFavorite(mode.code) },
+                            onClick = {
+                                haptics.tap()
+                                onSelectMode(mode.code)
+                            },
+                            onToggleFavorite = {
+                                haptics.tap()
+                                onToggleFavorite(mode.code)
+                            },
                         )
                     }
                 }
             }
         }
 
-        // Compact floating 2-button pill + expandable Tune panel
+        // Compact borderless floating 2-button pill + expandable Tune panel above detached BottomNavBar
         ModesFloatingToolbar(
             modeSpeed = modeSpeed,
             brightness = brightness,
@@ -277,12 +298,21 @@ fun ModesScreen(
             onSpeedChangeFinished = onSpeedChangeFinished,
             onBrightnessChange = onBrightnessChange,
             onBrightnessChangeFinished = onBrightnessChangeFinished,
-            onTogglePlayPause = onTogglePlayPause,
-            onToggleTune = { isTuneExpanded = !isTuneExpanded },
-            onDismissTune = { isTuneExpanded = false },
+            onTogglePlayPause = {
+                haptics.tap()
+                onTogglePlayPause()
+            },
+            onToggleTune = {
+                haptics.tap()
+                isTuneExpanded = !isTuneExpanded
+            },
+            onDismissTune = {
+                haptics.tap()
+                isTuneExpanded = false
+            },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(start = 16.dp, end = 16.dp, bottom = bottomBarClearance + 12.dp),
         )
     }
 }
@@ -292,26 +322,25 @@ private fun ModeFilterChip(
     label: String,
     selected: Boolean,
     onClick: () -> Unit,
-    leadingIcon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    leadingIcon: ImageVector? = null,
 ) {
     val containerColor = if (selected) {
         MaterialTheme.colorScheme.primary
     } else {
-        MaterialTheme.colorScheme.surfaceContainer
+        MaterialTheme.colorScheme.surfaceContainerHigh
     }
     val contentColor = if (selected) {
         MaterialTheme.colorScheme.onPrimary
     } else {
         MaterialTheme.colorScheme.onSurface
     }
-    val border = if (selected) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
 
     Surface(
         onClick = onClick,
         modifier = Modifier.heightIn(min = 48.dp),
         shape = CircleShape,
         color = containerColor,
-        border = border,
+        border = if (selected) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
@@ -354,14 +383,9 @@ private fun ModeCard(
     }
 
     val containerColor = if (isSelected) {
-        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.34f)
+        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
     } else {
         MaterialTheme.colorScheme.surfaceContainer
-    }
-    val borderColor = if (isSelected) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.outlineVariant
     }
 
     Surface(
@@ -372,9 +396,13 @@ private fun ModeCard(
                 contentDescription = "${mode.displayTitle}, ${mode.badgeLabel}" +
                     if (isSelected) ", active" else ""
             },
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(22.dp),
         color = containerColor,
-        border = BorderStroke(if (isSelected) 2.dp else 1.dp, borderColor),
+        border = if (isSelected) {
+            BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+        } else {
+            null
+        },
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
@@ -385,7 +413,7 @@ private fun ModeCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(64.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(14.dp))
                     .background(Brush.horizontalGradient(gradientColors)),
             )
 
@@ -455,16 +483,9 @@ private fun EmptyModesCard(
     hasSearchQuery: Boolean,
     onResetFilters: () -> Unit,
 ) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-    ) {
+    ExpressiveSectionCard {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(20.dp),
+            modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -502,15 +523,14 @@ private fun EmptyModesCard(
                 } else {
                     "Try searching by another name, a mode code (1–210), or reset your filters."
                 },
-                style = MaterialTheme.typography.bodyMedium,
+                style = LedExpressiveStyles.editorialSubtitle,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
-            OutlinedButton(
+            Button(
                 onClick = onResetFilters,
                 modifier = Modifier.heightIn(min = 48.dp),
                 shape = CircleShape,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             ) {
                 Text(
                     text = "Show All Modes",
@@ -555,14 +575,13 @@ private fun ModesFloatingToolbar(
         ) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                shadowElevation = 6.dp,
+                shape = RoundedCornerShape(26.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                shadowElevation = 8.dp,
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -571,13 +590,12 @@ private fun ModesFloatingToolbar(
                     ) {
                         Surface(
                             shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            color = MaterialTheme.colorScheme.primaryContainer,
                         ) {
                             Text(
                                 text = activeModeBadge,
-                                style = LedMonoStyles.monoSm,
-                                color = MaterialTheme.colorScheme.onSurface,
+                                style = LedExpressiveStyles.badgeCondensed,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                 maxLines = 1,
                             )
@@ -605,37 +623,77 @@ private fun ModesFloatingToolbar(
                         }
                     }
 
-                    CompactModeSlider(
-                        label = "Speed",
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = "Speed",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = "$clampedSpeed%",
+                            style = LedMonoStyles.monoMd,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+
+                    ExpressiveSlider(
                         value = clampedSpeed,
-                        minValue = 0,
-                        maxValue = 100,
+                        valueRange = 0..100,
+                        onValueChange = { onSpeedChange(it.coerceIn(0, 100)) },
+                        onValueChangeFinished = { onSpeedChangeFinished(it.coerceIn(0, 100)) },
                         activeColor = MaterialTheme.colorScheme.secondary,
-                        contentDesc = "Mode speed, $clampedSpeed percent",
-                        onValueChange = onSpeedChange,
-                        onValueChangeFinished = onSpeedChangeFinished,
+                        trackColor = MaterialTheme.colorScheme.surfaceContainer,
+                        wavy = isModePlaying,
+                        contentDescription = "Mode speed, $clampedSpeed percent",
                     )
 
-                    CompactModeSlider(
-                        label = "Brightness",
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = "Brightness",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Text(
+                            text = "$clampedBrightness%",
+                            style = LedMonoStyles.monoMd,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+
+                    ExpressiveSlider(
                         value = clampedBrightness,
-                        minValue = LedDmxProtocol.MIN_BRIGHTNESS,
-                        maxValue = LedDmxProtocol.MAX_BRIGHTNESS,
+                        valueRange = LedDmxProtocol.MIN_BRIGHTNESS..LedDmxProtocol.MAX_BRIGHTNESS,
+                        onValueChange = {
+                            onBrightnessChange(
+                                it.coerceIn(LedDmxProtocol.MIN_BRIGHTNESS, LedDmxProtocol.MAX_BRIGHTNESS),
+                            )
+                        },
+                        onValueChangeFinished = {
+                            onBrightnessChangeFinished(
+                                it.coerceIn(LedDmxProtocol.MIN_BRIGHTNESS, LedDmxProtocol.MAX_BRIGHTNESS),
+                            )
+                        },
                         activeColor = MaterialTheme.colorScheme.primary,
-                        contentDesc = "Brightness, $clampedBrightness percent",
-                        onValueChange = onBrightnessChange,
-                        onValueChangeFinished = onBrightnessChangeFinished,
+                        trackColor = MaterialTheme.colorScheme.surfaceContainer,
+                        contentDescription = "Brightness, $clampedBrightness percent",
                     )
                 }
             }
         }
 
-        // Compact floating 2-button pill
+        // Compact borderless floating 2-button pill
         Surface(
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            shadowElevation = 6.dp,
+            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+            shadowElevation = 8.dp,
         ) {
             Row(
                 modifier = Modifier.padding(6.dp),
@@ -645,7 +703,7 @@ private fun ModesFloatingToolbar(
                 val playContainerColor = if (isModePlaying) {
                     MaterialTheme.colorScheme.primary
                 } else {
-                    MaterialTheme.colorScheme.surfaceContainerHighest
+                    MaterialTheme.colorScheme.surfaceContainerHigh
                 }
                 val playContentColor = if (isModePlaying) {
                     MaterialTheme.colorScheme.onPrimary
@@ -664,11 +722,6 @@ private fun ModesFloatingToolbar(
                         },
                     shape = CircleShape,
                     color = playContainerColor,
-                    border = if (isModePlaying) {
-                        null
-                    } else {
-                        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                    },
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
@@ -697,7 +750,7 @@ private fun ModesFloatingToolbar(
                 val tuneContainerColor = if (isTuneExpanded) {
                     MaterialTheme.colorScheme.secondaryContainer
                 } else {
-                    MaterialTheme.colorScheme.surfaceContainerHighest
+                    MaterialTheme.colorScheme.surfaceContainerHigh
                 }
                 val tuneContentColor = if (isTuneExpanded) {
                     MaterialTheme.colorScheme.onSecondaryContainer
@@ -719,14 +772,6 @@ private fun ModesFloatingToolbar(
                         },
                     shape = CircleShape,
                     color = tuneContainerColor,
-                    border = BorderStroke(
-                        width = 1.dp,
-                        color = if (isTuneExpanded) {
-                            MaterialTheme.colorScheme.secondary
-                        } else {
-                            MaterialTheme.colorScheme.outlineVariant
-                        },
-                    ),
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
@@ -747,7 +792,7 @@ private fun ModesFloatingToolbar(
                         )
                         Text(
                             text = activeModeBadge,
-                            style = LedMonoStyles.monoSm,
+                            style = LedExpressiveStyles.badgeCondensed,
                             color = tuneContentColor.copy(alpha = 0.85f),
                             maxLines = 1,
                         )
@@ -755,91 +800,6 @@ private fun ModesFloatingToolbar(
                 }
             }
         }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun CompactModeSlider(
-    label: String,
-    value: Int,
-    minValue: Int,
-    maxValue: Int,
-    activeColor: Color,
-    contentDesc: String,
-    onValueChange: (Int) -> Unit,
-    onValueChangeFinished: (Int) -> Unit,
-) {
-    val clamped = value.coerceIn(minValue, maxValue)
-    val latestValue = remember { mutableIntStateOf(clamped) }
-    SideEffect { latestValue.intValue = clamped }
-
-    val range = (maxValue - minValue).coerceAtLeast(1).toFloat()
-    val fraction = ((clamped - minValue) / range).coerceIn(0f, 1f)
-    val extended = LedDmxThemeTokens.extendedColors
-
-    Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-                text = "$clamped%",
-                style = LedMonoStyles.monoMd,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-        }
-
-        Slider(
-            value = clamped.toFloat(),
-            onValueChange = {
-                val next = it.roundToInt().coerceIn(minValue, maxValue)
-                latestValue.intValue = next
-                onValueChange(next)
-            },
-            onValueChangeFinished = {
-                onValueChangeFinished(latestValue.intValue.coerceIn(minValue, maxValue))
-            },
-            valueRange = minValue.toFloat()..maxValue.toFloat(),
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp)
-                .semantics {
-                    contentDescription = contentDesc
-                },
-            thumb = {
-                Box(
-                    modifier = Modifier
-                        .size(24.dp)
-                        .clip(CircleShape)
-                        .background(extended.thumbFill)
-                        .border(width = 3.dp, color = activeColor, shape = CircleShape),
-                )
-            },
-            track = {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(10.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceContainerHighest),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(fraction)
-                            .height(10.dp)
-                            .clip(CircleShape)
-                            .background(activeColor),
-                    )
-                }
-            },
-        )
     }
 }
 

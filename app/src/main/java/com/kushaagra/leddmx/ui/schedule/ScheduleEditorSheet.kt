@@ -1,6 +1,5 @@
 package com.kushaagra.leddmx.ui.schedule
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,10 +21,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -33,7 +30,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -59,9 +55,11 @@ import com.kushaagra.leddmx.data.ModeCatalog
 import com.kushaagra.leddmx.data.ScheduleItem
 import com.kushaagra.leddmx.data.TimerAction
 import com.kushaagra.leddmx.data.WeekdayMask
+import com.kushaagra.leddmx.ui.components.ExpressiveSectionCard
+import com.kushaagra.leddmx.ui.components.rememberAppHaptics
 import com.kushaagra.leddmx.ui.theme.LedDmxThemeTokens
 import com.kushaagra.leddmx.ui.theme.LedMonoStyles
-import java.util.Locale
+import java.time.LocalTime
 
 private enum class EditorActionType(val label: String) {
     TURN_ON("Turn On"),
@@ -81,12 +79,14 @@ fun ScheduleEditorSheet(
     onSave: (ScheduleItem) -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val haptics = rememberAppHaptics()
+    val initialNow = remember(initialItem) { LocalTime.now() }
 
     var hour by remember(initialItem) {
-        mutableIntStateOf((initialItem?.hour ?: 8).coerceIn(0, 23))
+        mutableIntStateOf((initialItem?.hour ?: initialNow.hour).coerceIn(0, 23))
     }
     var minute by remember(initialItem) {
-        mutableIntStateOf((initialItem?.minute ?: 0).coerceIn(0, 59))
+        mutableIntStateOf((initialItem?.minute ?: initialNow.minute).coerceIn(0, 59))
     }
     var daysBitmask by remember(initialItem) {
         mutableIntStateOf(initialItem?.daysBitmask ?: WeekdayMask.EVERY_DAY)
@@ -151,7 +151,10 @@ fun ScheduleEditorSheet(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 IconButton(
-                    onClick = onDismiss,
+                    onClick = {
+                        haptics.tap()
+                        onDismiss()
+                    },
                     modifier = Modifier.size(48.dp),
                 ) {
                     Icon(
@@ -162,64 +165,45 @@ fun ScheduleEditorSheet(
                 }
             }
 
-            // Time stepper card
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+            // Borderless tonal time wheel picker card
+            ExpressiveSectionCard {
+                WheelTimePicker(
+                    hour = hour,
+                    minute = minute,
+                    onHourChange = { hour = it },
+                    onMinuteChange = { minute = it },
+                )
+
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        TimeUnitStepper(
-                            label = "Hour",
-                            value = hour,
-                            onDecrement = { hour = (hour + 23) % 24 },
-                            onIncrement = { hour = (hour + 1) % 24 },
-                        )
-
-                        Text(
-                            text = ":",
-                            style = MaterialTheme.typography.headlineLarge.copy(
-                                fontFeatureSettings = "tnum",
-                            ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 18.dp),
-                        )
-
-                        TimeUnitStepper(
-                            label = "Minute",
-                            value = minute,
-                            onDecrement = { minute = (minute + 59) % 60 },
-                            onIncrement = { minute = (minute + 1) % 60 },
-                        )
+                    QuickTimeChip("07:00") {
+                        haptics.tap()
+                        hour = 7
+                        minute = 0
                     }
-
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        QuickTimeChip("07:00") { hour = 7; minute = 0 }
-                        QuickTimeChip("19:00") { hour = 19; minute = 0 }
-                        QuickTimeChip("23:30") { hour = 23; minute = 30 }
-                        QuickTimeChip("+15m") {
-                            val total = (hour * 60 + minute + 15) % (24 * 60)
-                            hour = total / 60
-                            minute = total % 60
-                        }
+                    QuickTimeChip("19:00") {
+                        haptics.tap()
+                        hour = 19
+                        minute = 0
+                    }
+                    QuickTimeChip("23:30") {
+                        haptics.tap()
+                        hour = 23
+                        minute = 30
+                    }
+                    QuickTimeChip("+15m") {
+                        haptics.tap()
+                        val total = (hour * 60 + minute + 15) % (24 * 60)
+                        hour = total / 60
+                        minute = total % 60
                     }
                 }
             }
 
-            // Action selector
+            // Action selector (borderless tonal squircle/pill morph)
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     text = "Action",
@@ -236,20 +220,20 @@ fun ScheduleEditorSheet(
                         pair.forEach { type ->
                             val selected = type == actionType
                             Surface(
-                                onClick = { actionType = type },
+                                onClick = {
+                                    if (type != actionType) {
+                                        haptics.tap()
+                                    }
+                                    actionType = type
+                                },
                                 modifier = Modifier
                                     .weight(1f)
                                     .heightIn(min = 48.dp),
-                                shape = CircleShape,
+                                shape = if (selected) CircleShape else RoundedCornerShape(14.dp),
                                 color = if (selected) {
                                     MaterialTheme.colorScheme.primary
                                 } else {
                                     MaterialTheme.colorScheme.surfaceContainer
-                                },
-                                border = if (selected) {
-                                    null
-                                } else {
-                                    BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                                 },
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
@@ -275,7 +259,7 @@ fun ScheduleEditorSheet(
                         onValueChange = { modeSearchQuery = it },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(16.dp),
                         textStyle = MaterialTheme.typography.bodyMedium,
                         placeholder = {
                             Text(
@@ -294,7 +278,10 @@ fun ScheduleEditorSheet(
                         trailingIcon = {
                             if (modeSearchQuery.isNotEmpty()) {
                                 IconButton(
-                                    onClick = { modeSearchQuery = "" },
+                                    onClick = {
+                                        haptics.tap()
+                                        modeSearchQuery = ""
+                                    },
                                     modifier = Modifier.size(48.dp),
                                 ) {
                                     Icon(
@@ -309,7 +296,7 @@ fun ScheduleEditorSheet(
                             focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                             unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
                             focusedBorderColor = MaterialTheme.colorScheme.primary,
-                            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                            unfocusedBorderColor = Color.Transparent,
                             focusedTextColor = MaterialTheme.colorScheme.onSurface,
                             unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
                         ),
@@ -319,9 +306,8 @@ fun ScheduleEditorSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(216.dp),
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(20.dp),
                         color = MaterialTheme.colorScheme.surfaceContainer,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     ) {
                         if (filteredDmxModes.isEmpty()) {
                             Box(contentAlignment = Alignment.Center) {
@@ -344,7 +330,10 @@ fun ScheduleEditorSheet(
                                     SelectableModeRow(
                                         mode = mode,
                                         selected = mode.code == selectedModeCode,
-                                        onClick = { selectedModeCode = mode.code },
+                                        onClick = {
+                                            haptics.tap()
+                                            selectedModeCode = mode.code
+                                        },
                                     )
                                 }
                             }
@@ -368,19 +357,28 @@ fun ScheduleEditorSheet(
                     RepeatPresetChip(
                         label = "Every day",
                         selected = daysBitmask == WeekdayMask.EVERY_DAY,
-                        onClick = { daysBitmask = WeekdayMask.EVERY_DAY },
+                        onClick = {
+                            haptics.tap()
+                            daysBitmask = WeekdayMask.EVERY_DAY
+                        },
                         modifier = Modifier.weight(1f),
                     )
                     RepeatPresetChip(
                         label = "Weekdays",
                         selected = daysBitmask == WEEKDAYS_MASK,
-                        onClick = { daysBitmask = WEEKDAYS_MASK },
+                        onClick = {
+                            haptics.tap()
+                            daysBitmask = WEEKDAYS_MASK
+                        },
                         modifier = Modifier.weight(1f),
                     )
                     RepeatPresetChip(
                         label = "Once",
                         selected = daysBitmask == 0,
-                        onClick = { daysBitmask = 0 },
+                        onClick = {
+                            haptics.tap()
+                            daysBitmask = 0
+                        },
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -395,7 +393,10 @@ fun ScheduleEditorSheet(
                         val active = (daysBitmask and mask) != 0
                         val fullName = dayFullName(mask)
                         Surface(
-                            onClick = { daysBitmask = daysBitmask xor mask },
+                            onClick = {
+                                haptics.tap()
+                                daysBitmask = daysBitmask xor mask
+                            },
                             modifier = Modifier
                                 .size(48.dp)
                                 .semantics {
@@ -412,11 +413,6 @@ fun ScheduleEditorSheet(
                                         MaterialTheme.colorScheme.primary
                                     } else {
                                         MaterialTheme.colorScheme.surfaceContainerHighest
-                                    },
-                                    border = if (active) {
-                                        null
-                                    } else {
-                                        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                                     },
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
@@ -443,22 +439,29 @@ fun ScheduleEditorSheet(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                OutlinedButton(
-                    onClick = onDismiss,
+                Surface(
+                    onClick = {
+                        haptics.tap()
+                        onDismiss()
+                    },
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = 48.dp),
                     shape = CircleShape,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 ) {
-                    Text(
-                        text = "Cancel",
-                        style = MaterialTheme.typography.labelLarge,
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        Text(
+                            text = "Cancel",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
                 }
 
                 Button(
                     onClick = {
+                        haptics.confirm()
                         onSave(
                             ScheduleItem(
                                 id = initialItem?.id ?: 0L,
@@ -486,80 +489,6 @@ fun ScheduleEditorSheet(
 }
 
 @Composable
-private fun TimeUnitStepper(
-    label: String,
-    value: Int,
-    onDecrement: () -> Unit,
-    onIncrement: () -> Unit,
-) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Surface(
-                onClick = onDecrement,
-                modifier = Modifier
-                    .size(48.dp)
-                    .semantics { contentDescription = "Decrease $label" },
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Rounded.Remove,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
-
-            Box(
-                modifier = Modifier.width(42.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = String.format(Locale.US, "%02d", value),
-                    style = MaterialTheme.typography.headlineLarge.copy(
-                        fontFeatureSettings = "tnum",
-                    ),
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-
-            Surface(
-                onClick = onIncrement,
-                modifier = Modifier
-                    .size(48.dp)
-                    .semantics { contentDescription = "Increase $label" },
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHighest,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun QuickTimeChip(
     label: String,
     onClick: () -> Unit,
@@ -569,7 +498,6 @@ private fun QuickTimeChip(
         modifier = Modifier.heightIn(min = 48.dp),
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Box(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -595,20 +523,12 @@ private fun RepeatPresetChip(
     Surface(
         onClick = onClick,
         modifier = modifier.heightIn(min = 48.dp),
-        shape = CircleShape,
+        shape = if (selected) CircleShape else RoundedCornerShape(14.dp),
         color = if (selected) {
             MaterialTheme.colorScheme.secondaryContainer
         } else {
             MaterialTheme.colorScheme.surfaceContainer
         },
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (selected) {
-                MaterialTheme.colorScheme.secondary
-            } else {
-                MaterialTheme.colorScheme.outlineVariant
-            },
-        ),
     ) {
         Box(contentAlignment = Alignment.Center) {
             Text(
@@ -647,7 +567,7 @@ private fun SelectableModeRow(
             .fillMaxWidth()
             .heightIn(min = 48.dp),
         color = if (selected) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.48f)
         } else {
             Color.Transparent
         },

@@ -1,17 +1,20 @@
 package com.kushaagra.leddmx.data
 
+import com.kushaagra.leddmx.ble.LedDmxProtocol
 import java.util.Locale
 
-const val DEFAULT_MAC = "41:42:FE:95:6B:C8"
-const val DEFAULT_DEVICE_NAME = "LEDDMX-03-6BC8"
+const val DEFAULT_MAC = ""
+const val DEFAULT_DEVICE_NAME = "No strip paired"
 
 val DEFAULT_SWATCHES: List<RgbColor> = listOf(
-    RgbColor(0xDC, 0xC4, 0x87), // #DCC487
-    RgbColor(0x80, 0xDE, 0xEA), // #80DEEA
-    RgbColor(0xD0, 0xBC, 0xFF), // #D0BCFF
-    RgbColor(0xFF, 0xB4, 0xAB), // #FFB4AB
-    RgbColor(0xFF, 0xE0, 0xB2), // #FFE0B2
-    RgbColor(0xAB, 0xCF, 0xB8)  // #ABCFB8
+    RgbColor(0xFF, 0x00, 0x00), // #FF0000 Red
+    RgbColor(0xFF, 0x6A, 0x00), // #FF6A00 Orange
+    RgbColor(0xFF, 0xFF, 0x00), // #FFFF00 Yellow
+    RgbColor(0x00, 0xFF, 0x00), // #00FF00 Green
+    RgbColor(0x00, 0xFF, 0xFF), // #00FFFF Cyan
+    RgbColor(0x00, 0x00, 0xFF), // #0000FF Blue
+    RgbColor(0x90, 0x00, 0xFF), // #9000FF Purple
+    RgbColor(0xFF, 0x00, 0xAA), // #FF00AA Pink
 )
 
 data class RgbColor(
@@ -89,15 +92,97 @@ enum class AppColorScheme(
     }
 }
 
+enum class ActiveLightSource(val id: String) {
+    SOLID_COLOR("solid_color"),
+    DMX_MODE("dmx_mode"),
+    STRIP_MIC("strip_mic"),
+    PHONE_MIC("phone_mic"),
+    NOW_PLAYING("now_playing");
+
+    companion object {
+        fun fromId(id: String?): ActiveLightSource =
+            entries.firstOrNull { it.id == id } ?: SOLID_COLOR
+    }
+}
+
+enum class SceneTargetType(val id: String, val label: String) {
+    SOLID_RGB("solid_rgb", "Solid Color"),
+    KELVIN("kelvin", "White Kelvin"),
+    DMX_MODE("dmx_mode", "DMX Effect");
+
+    companion object {
+        fun fromId(id: String?): SceneTargetType =
+            entries.firstOrNull { it.id == id } ?: SOLID_RGB
+    }
+}
+
 data class QuickScene(
-    val id: String,
+    val id: Long = 0L,
     val label: String,
-    val color: RgbColor,
-    val brightness: Int,
-    val kelvin: Int? = null
+    val targetType: SceneTargetType = SceneTargetType.SOLID_RGB,
+    val color: RgbColor = RgbColor(0xDC, 0xC4, 0x87),
+    val brightness: Int = 85,
+    val kelvin: Int? = null,
+    val modeCode: Int? = null,
+    val modeSpeed: Int = 50,
+    val sortOrder: Int = 0,
+    val isBuiltIn: Boolean = false,
+)
+
+val DefaultQuickScenes: List<QuickScene> = listOf(
+    QuickScene(
+        id = 0L,
+        label = "Focus",
+        targetType = SceneTargetType.KELVIN,
+        color = LedDmxProtocol.kelvinToRgb(5200),
+        brightness = 90,
+        kelvin = 5200,
+        modeCode = null,
+        modeSpeed = 50,
+        sortOrder = 0,
+        isBuiltIn = true,
+    ),
+    QuickScene(
+        id = 0L,
+        label = "Gaming",
+        targetType = SceneTargetType.DMX_MODE,
+        color = RgbColor(0x80, 0xDE, 0xEA),
+        brightness = 95,
+        kelvin = null,
+        modeCode = 39,
+        modeSpeed = 75,
+        sortOrder = 1,
+        isBuiltIn = true,
+    ),
+    QuickScene(
+        id = 0L,
+        label = "Sunset",
+        targetType = SceneTargetType.SOLID_RGB,
+        color = RgbColor(0xFF, 0x7E, 0x5F),
+        brightness = 80,
+        kelvin = null,
+        modeCode = null,
+        modeSpeed = 50,
+        sortOrder = 2,
+        isBuiltIn = true,
+    ),
+    QuickScene(
+        id = 0L,
+        label = "Night",
+        targetType = SceneTargetType.KELVIN,
+        color = LedDmxProtocol.kelvinToRgb(2700),
+        brightness = 15,
+        kelvin = 2700,
+        modeCode = null,
+        modeSpeed = 50,
+        sortOrder = 3,
+        isBuiltIn = true,
+    ),
 )
 
 const val MAX_HARDWARE_SCHEDULES = 16
+const val MIN_SLEEP_MINUTES = 1
+const val MAX_SLEEP_MINUTES = 180
 
 object TimerAction {
     const val TURN_OFF = 0
@@ -129,14 +214,124 @@ object WeekdayMask {
 enum class SleepDuration(val minutes: Int, val label: String) {
     MIN_15(15, "15m"),
     MIN_30(30, "30m"),
-    MIN_60(60, "60m"),
+    MIN_60(60, "60m");
+
+    companion object {
+        fun fromMinutes(minutes: Int): SleepDuration? =
+            entries.firstOrNull { it.minutes == minutes }
+    }
 }
 
 data class SleepTimerState(
     val isActive: Boolean = false,
+    val durationMinutes: Int = 0,
     val duration: SleepDuration? = null,
     val remainingSeconds: Int = 0,
     val currentBrightness: Int = 0,
+)
+
+enum class SyncTab(val label: String) {
+    STRIP_MIC("Strip Mic"),
+    PHONE_BEAT("Phone Beat"),
+    NOW_PLAYING("Now Playing"),
+}
+
+enum class SyncSource {
+    NONE,
+    STRIP_MIC,
+    PHONE_MIC,
+    NOW_PLAYING,
+}
+
+enum class StripMicEqMode(
+    val code: Int,
+    val title: String,
+    val subtitle: String,
+) {
+    CLASSIC_BARS(1, "Classic Bars", "Balanced full-strip meter"),
+    CENTER_PULSE(2, "Center Pulse", "Outward symmetric wave"),
+    SPECTRUM_FLOW(3, "Spectrum Flow", "Rolling rainbow spectrum"),
+    BASS_FLASH(4, "Bass Flash", "Punchy low-end strobe");
+
+    companion object {
+        fun fromCode(code: Int): StripMicEqMode =
+            entries.firstOrNull { it.code == code } ?: CLASSIC_BARS
+    }
+}
+
+enum class BeatPalette(
+    val id: String,
+    val label: String,
+    val colors: List<RgbColor>,
+) {
+    NEON_CYBER(
+        id = "neon_cyber",
+        label = "Neon Cyber",
+        colors = listOf(
+            RgbColor(0x80, 0xDE, 0xEA),
+            RgbColor(0xD0, 0xBC, 0xFF),
+            RgbColor(0xFF, 0x40, 0x81),
+        ),
+    ),
+    SUNSET_HEAT(
+        id = "sunset_heat",
+        label = "Sunset Heat",
+        colors = listOf(
+            RgbColor(0xFF, 0xB4, 0xAB),
+            RgbColor(0xFF, 0x8A, 0x65),
+            RgbColor(0xFF, 0xE0, 0x82),
+        ),
+    ),
+    EMERALD_PULSE(
+        id = "emerald_pulse",
+        label = "Emerald Pulse",
+        colors = listOf(
+            RgbColor(0xAB, 0xCF, 0xB8),
+            RgbColor(0x00, 0xE6, 0x76),
+            RgbColor(0x80, 0xDE, 0xEA),
+        ),
+    ),
+    PASTEL_GOLD(
+        id = "pastel_gold",
+        label = "Pastel Gold",
+        colors = listOf(
+            RgbColor(0xDC, 0xC4, 0x87),
+            RgbColor(0xFF, 0xE0, 0xB2),
+            RgbColor(0xB9, 0xD3, 0xFF),
+        ),
+    );
+
+    companion object {
+        fun fromId(id: String?): BeatPalette =
+            entries.firstOrNull { it.id == id } ?: PASTEL_GOLD
+    }
+}
+
+data class NowPlayingTrack(
+    val title: String,
+    val artist: String,
+    val packageName: String = "",
+    val isPlaying: Boolean = false,
+    val extractedColors: List<RgbColor> = emptyList(),
+    val primaryColor: RgbColor? = null,
+)
+
+data class SyncState(
+    val activeSource: SyncSource = SyncSource.NONE,
+    val spectrumBands: List<Float> = List(8) { 0f },
+    val bpm: Int = 0,
+    val isBeatActive: Boolean = false,
+    val micSampleRateHz: Int = 0,
+    val micError: String? = null,
+    val nowPlayingTrack: NowPlayingTrack? = null,
+    val isNotificationAccessGranted: Boolean = false,
+)
+
+data class ScheduleAlertEvent(
+    val scheduleId: Long,
+    val timeLabel: String,
+    val actionLabel: String,
+    val message: String,
 )
 
 data class ScheduleItem(
@@ -170,6 +365,15 @@ data class StripPreferences(
     val modeSpeed: Int = 50,
     val isModeReverse: Boolean = false,
     val isModePlaying: Boolean = true,
+    val stripMicEqMode: StripMicEqMode = StripMicEqMode.CLASSIC_BARS,
+    val stripMicMusicChannel: Boolean = false,
+    val stripMicSensitivity: Int = 72,
+    val beatPalette: BeatPalette = BeatPalette.PASTEL_GOLD,
+    val beatReactivity: Int = 65,
+    val scheduleAlertsEnabled: Boolean = false,
+    val activeLightSource: ActiveLightSource = ActiveLightSource.SOLID_COLOR,
+    val restoreFullBrightnessOnPowerOn: Boolean = false,
+    val quickScenesSeeded: Boolean = false,
 )
 
 sealed interface BleConnectionState {
@@ -203,4 +407,7 @@ data class StripState(
     val schedules: List<ScheduleItem> = emptyList(),
     val scheduleSyncState: ScheduleSyncState = ScheduleSyncState.Idle,
     val sleepTimer: SleepTimerState = SleepTimerState(),
+    val syncState: SyncState = SyncState(),
+    val quickScenes: List<QuickScene> = DefaultQuickScenes,
+    val canScheduleExactAlarms: Boolean = true,
 )
