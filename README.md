@@ -16,7 +16,7 @@
 
 <!-- Drop 4 screenshots into docs/screenshots/ after Milestone 4 -->
 <p align="center">
-  <img src="docs/screenshots/color_studio.png" width="23%" alt="Color Studio" />
+  <img src="docs/screenshots/color_studio.png" width="23%" alt="Colour Studio" />
   <img src="docs/screenshots/modes.png" width="23%" alt="Modes Browser" />
   <img src="docs/screenshots/sync.png" width="23%" alt="Audio Sync" />
   <img src="docs/screenshots/schedules.png" width="23%" alt="Schedules & Sleep" />
@@ -28,8 +28,8 @@ The stock `LED LAMP` app for `LEDDMX-03` controllers drops BLE connections, floo
 
 ## Features
 
-- **Color Studio:** HSV color wheel with live hex/RGB readout, collapsible White Kelvin (`2700K–6500K`), hardware-safe Brightness (`1–100%`), custom swatches, and Room-backed editable Quick Scenes (solid RGB, Kelvin, or DMX modes).
-- **211 Built-in DMX Modes:** Searchable, categorized catalog (`AUTO` + modes `1–210`) with persistent favorites, floating `Pause / Tune` dock, and verified `0x06` pause/resume polarity.
+- **Colour Studio:** HSV colour wheel with live hex/RGB readout, collapsible White Kelvin (`2700K–6500K`), hardware-safe Brightness (`1–100%`), custom swatches, and Room-backed editable Quick Scenes (solid RGB, Kelvin, or DMX modes).
+- **211 Built-in DMX Modes:** Searchable, categorised catalogue (`AUTO` + modes `1–210`) with persistent favourites, floating `Pause / Tune` dock, and verified `0x06` pause/resume polarity.
 - **Audio Sync:**
   - *Strip Mic:* Onboard hardware microphone EQ modes `1–4` (`0x0B`) and sensitivity (`0x0C`).
   - *Phone Beat:* On-device 1024-point Radix-2 FFT beat detector with RMS noise gate running in a Foreground Service.
@@ -73,7 +73,7 @@ cd led-dmx-app
 
     Two-lane BleCommandQueue (≥45 ms pacing): FIFO critical lane (power, modes, timers, chip config) + conflated stream lane (wheel/slider drags, FFT frames).
 
-    Persistence: Jetpack DataStore (preferences/last state) + Room (favorites, schedules, custom scenes).
+    Persistence: Jetpack DataStore (preferences/last state) + Room (favourites, schedules, custom scenes).
 
 ## Disclaimer & License
 

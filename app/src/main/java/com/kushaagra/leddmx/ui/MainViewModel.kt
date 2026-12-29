@@ -43,7 +43,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 
 enum class AppTab(val label: String) {
-    COLOR("Color"),
+    COLOR("Colour"),
     MODES("Modes"),
     SYNC("Sync"),
     SCHEDULE("Schedule"),

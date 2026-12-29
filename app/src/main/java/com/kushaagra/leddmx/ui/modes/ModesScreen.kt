@@ -204,7 +204,7 @@ fun ModesScreen(
                 }
                 item(key = "filter_favorites", contentType = "filter_chip") {
                     ModeFilterChip(
-                        label = "Favorites",
+                        label = "Favourites",
                         selected = showFavoritesOnly,
                         onClick = {
                             haptics.tap()
@@ -456,9 +456,9 @@ private fun ModeCard(
                     Icon(
                         imageVector = if (isFavorite) Icons.Rounded.Star else Icons.Rounded.StarOutline,
                         contentDescription = if (isFavorite) {
-                            "Remove ${mode.displayTitle} from favorites"
+                            "Remove ${mode.displayTitle} from favourites"
                         } else {
-                            "Add ${mode.displayTitle} to favorites"
+                            "Add ${mode.displayTitle} to favourites"
                         },
                         tint = if (isFavorite) {
                             MaterialTheme.colorScheme.primary
@@ -514,7 +514,7 @@ private fun EmptyModesCard(
             }
             Text(
                 text = if (showFavoritesOnly && !hasSearchQuery) {
-                    "No favorite modes yet"
+                    "No favourite modes yet"
                 } else {
                     "No matching modes"
                 },
@@ -524,7 +524,7 @@ private fun EmptyModesCard(
             )
             Text(
                 text = if (showFavoritesOnly && !hasSearchQuery) {
-                    "Tap the star on any effect card to pin your favorites here."
+                    "Tap the star on any effect card to pin your favourites here."
                 } else {
                     "Try searching by another name, a mode code (1–210), or reset your filters."
                 },

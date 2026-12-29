@@ -77,6 +77,11 @@ android {
                 enable = true
             }
         }
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+            //resValue("string", "app_name", "LedDmx Debug")
+        }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11

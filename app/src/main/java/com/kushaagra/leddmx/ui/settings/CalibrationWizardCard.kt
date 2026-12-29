@@ -317,7 +317,7 @@ fun CalibrationWizardCard(
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = "Tap R, G, B — if strip color differs, pick the matching RGB order and apply.",
+                            text = "Tap R, G, B — if strip colour differs, pick the matching RGB order and apply.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

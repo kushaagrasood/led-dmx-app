@@ -159,7 +159,7 @@ fun ColorScreen(
         // Screen header
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                text = "Color Studio",
+                text = "Colour Studio",
                 style = MaterialTheme.typography.displayMedium,
                 color = MaterialTheme.colorScheme.onBackground,
             )
@@ -855,7 +855,7 @@ private fun CustomSwatchesRow(
                     .size(48.dp)
                     .semantics {
                         role = Role.Button
-                        contentDescription = "Save current color as custom swatch"
+                        contentDescription = "Save current colour as custom swatch"
                     },
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -877,7 +877,7 @@ private fun colorsMatch(a: RgbColor, b: RgbColor): Boolean =
     abs(a.r - b.r) <= 3 && abs(a.g - b.g) <= 3 && abs(a.b - b.b) <= 3
 
 @Preview(
-    name = "Color Studio (Pastel Charcoal)",
+    name = "Colour Studio (Pastel Charcoal)",
     showBackground = true,
     backgroundColor = 0xFF100E08,
     widthDp = 390,

@@ -63,6 +63,7 @@
 
 - [x] **T-24b** `[ui, perf]` 120Hz performance fix: set `HorizontalPager(beyondViewportPageCount = 0)`, deferred `ExpressiveSlider` wave animation to Draw phase with `Path.rewind()`, gated wavy sliders by `isActivePage` and active sync source, isolated `filteredModesFlow` and closed-sheet `hexLog` in `MainViewModel`, cached gradient `Brush`es + added lazy `contentType`, consolidated `Type.kt` variable font families from 10 to 7, and added 35ms cooldown to `AppHaptics.tick()`.
 - [x] **T-24c** `[service, security, ui]` Removed album-art media ambient sync, its Notification Access listener service, and the `androidx.palette` dependency so GitHub APK sideloads do not trigger Google Play Protect Enhanced Fraud Protection warnings (`SyncScreen` now shows Strip Mic and Phone Beat; persisted legacy light-source values fall back cleanly to `SOLID_COLOR`).
+- [x] **T-24d** `[ui, docs, i18n]` Standardised user-facing UI copy and docs on Indian English (`Colour`, `Colour Studio`, `Favourites`, `Centre Pulse`) and prepared concise `v1.0.1` release notes & changelog.
 ---
 
 ## Backlog (`T-25`–`T-26`)

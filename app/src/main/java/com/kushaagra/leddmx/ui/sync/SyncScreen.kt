@@ -222,7 +222,7 @@ fun SyncScreen(
                 item(key = "beat_reactivity") {
                     PercentSliderCard(
                         title = "Reactivity",
-                        subtitle = "Beat threshold & color punch response",
+                        subtitle = "Beat threshold & colour punch response",
                         value = beatReactivity.coerceIn(0, 100),
                         contentDescriptionPrefix = "Beat Reactivity",
                         wavy = isActivePage && syncState.activeSource == SyncSource.PHONE_MIC,
@@ -513,7 +513,7 @@ private fun StripMicExitCard(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Exit to Static Color",
+                        text = "Exit to Static Colour",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
@@ -597,7 +597,7 @@ private fun MicPermissionCard(
         }
 
         Text(
-            text = "Audio is analyzed in real time on your phone to detect beats and stream color frames to your LED strip. Audio is never recorded, saved, or uploaded.",
+            text = "Audio is analysed in real time on your phone to detect beats and stream colour frames to your LED strip. Audio is never recorded, saved, or uploaded.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurface,
         )

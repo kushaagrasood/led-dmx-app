@@ -100,7 +100,7 @@ fun ColorWheel(
     Box(
         modifier = modifier
             .semantics {
-                contentDescription = "Color wheel, selected ${selectedColor.toHex()}, RGB ${selectedColor.toRgbLabel()}"
+                contentDescription = "Colour wheel, selected ${selectedColor.toHex()}, RGB ${selectedColor.toRgbLabel()}"
             },
         contentAlignment = Alignment.Center,
     ) {
@@ -240,7 +240,7 @@ private fun pointToRgb(position: Offset, center: Offset, radius: Float): RgbColo
     )
 }
 
-@Preview(name = "Color Wheel (Pastel Charcoal)", showBackground = true, backgroundColor = 0xFF100E08)
+@Preview(name = "Colour Wheel (Pastel Charcoal)", showBackground = true, backgroundColor = 0xFF100E08)
 @Composable
 private fun ColorWheelPreview() {
     LedDmxTheme {

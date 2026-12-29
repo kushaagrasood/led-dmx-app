@@ -305,7 +305,7 @@ fun QuickSceneEditorSheet(
                                 )
                                 Column {
                                     Text(
-                                        text = "Solid Color",
+                                        text = "Solid Colour",
                                         style = MaterialTheme.typography.titleSmall,
                                         color = MaterialTheme.colorScheme.onSurface,
                                     )
@@ -386,7 +386,7 @@ fun QuickSceneEditorSheet(
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = true,
                             shape = RoundedCornerShape(14.dp),
-                            label = { Text("Hex Color") },
+                            label = { Text("Hex Colour") },
                             placeholder = { Text("#RRGGBB") },
                             isError = hexError != null,
                             supportingText = if (hexError != null) {

@@ -107,7 +107,7 @@ enum class ActiveLightSource(val id: String) {
 }
 
 enum class SceneTargetType(val id: String, val label: String) {
-    SOLID_RGB("solid_rgb", "Solid Color"),
+    SOLID_RGB("solid_rgb", "Solid Colour"),
     KELVIN("kelvin", "White Kelvin"),
     DMX_MODE("dmx_mode", "DMX Effect");
 
@@ -250,7 +250,7 @@ enum class StripMicEqMode(
     val subtitle: String,
 ) {
     CLASSIC_BARS(1, "Classic Bars", "Balanced full-strip meter"),
-    CENTER_PULSE(2, "Center Pulse", "Outward symmetric wave"),
+    CENTER_PULSE(2, "Centre Pulse", "Outward symmetric wave"),
     SPECTRUM_FLOW(3, "Spectrum Flow", "Rolling rainbow spectrum"),
     BASS_FLASH(4, "Bass Flash", "Punchy low-end strobe");
 
