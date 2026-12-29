@@ -16,13 +16,13 @@
 
 <!-- Drop 4 screenshots into docs/screenshots/ after Milestone 4 -->
 <p align="center">
-  <img src="docs/screenshots/color_studio.png" width="23%" alt="Colour Studio" />
-  <img src="docs/screenshots/modes.png" width="23%" alt="Modes Browser" />
-  <img src="docs/screenshots/sync.png" width="23%" alt="Audio Sync" />
-  <img src="docs/screenshots/schedules.png" width="23%" alt="Schedules & Sleep" />
+  <img src="docs/screenshots/colour_studio_theme_2.jpg" width="23%" alt="Colour Studio" />
+  <img src="docs/screenshots/modes_theme_1.jpg" width="23%" alt="Modes Browser" />
+  <img src="docs/screenshots/audio_sync_theme_3.jpg" width="23%" alt="Audio Sync" />
+  <img src="docs/screenshots/schedules_theme_4.jpg" width="23%" alt="Schedules & Sleep" />
 </p>
 
-## Why
+## Why I Built This
 
 The stock `LED LAMP` app for `LEDDMX-03` controllers drops BLE connections, floods the GATT characteristic during slider drags, requests unnecessary permissions, and ships an unsearchable wheel of 211 modes. **LedDmx** is a native Kotlin + Jetpack Compose replacement built from scratch against the documented 9-byte `LEDDMX-03` wire protocol.
 
