@@ -155,14 +155,6 @@ private fun LedDmxApp(
         }
     }
 
-    val openNotificationListenerSettings: () -> Unit = remember(context) {
-        {
-            val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            runCatching { context.startActivity(intent) }
-        }
-    }
-
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions(),
     ) { results ->
@@ -255,7 +247,6 @@ private fun LedDmxApp(
         viewModel.onPermissionsUpdated(bleGranted)
         viewModel.onRecordAudioPermissionUpdated(checkRecordAudioPermission())
         viewModel.onPostNotificationsPermissionUpdated(checkPostNotificationsPermission())
-        viewModel.refreshNotificationAccessState()
         viewModel.refreshExactAlarmPermissionState()
         if (!bleGranted && requiredBlePermissions.isNotEmpty()) {
             permissionLauncher.launch(requiredBlePermissions)
@@ -272,12 +263,11 @@ private fun LedDmxApp(
         }
     }
 
-    // Refresh permission, Notification Listener, and Exact Alarm state when returning from Settings.
+    // Refresh permission and Exact Alarm state when returning from Settings.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         viewModel.onPermissionsUpdated(checkBlePermissions())
         viewModel.onRecordAudioPermissionUpdated(checkRecordAudioPermission())
         viewModel.onPostNotificationsPermissionUpdated(checkPostNotificationsPermission())
-        viewModel.refreshNotificationAccessState()
         viewModel.refreshExactAlarmPermissionState()
     }
 
@@ -342,7 +332,6 @@ private fun LedDmxApp(
             activeLedColor,
             uiState.preferences.activeModeCode,
             uiState.preferences.beatPalette,
-            uiState.syncState.nowPlayingTrack?.extractedColors,
         ) {
             when (uiState.preferences.activeLightSource) {
                 ActiveLightSource.SOLID_COLOR -> listOf(activeLedColor)
@@ -353,11 +342,6 @@ private fun LedDmxApp(
                 ActiveLightSource.STRIP_MIC,
                 ActiveLightSource.PHONE_MIC,
                 -> uiState.preferences.beatPalette.colors.map { Color(it.toArgbInt()) }
-                ActiveLightSource.NOW_PLAYING -> uiState.syncState.nowPlayingTrack
-                    ?.extractedColors
-                    ?.takeIf { it.isNotEmpty() }
-                    ?.map { Color(it.toArgbInt()) }
-                    ?: listOf(activeLedColor)
             }
         }
         val showGlow = uiState.selectedTab == AppTab.COLOR && uiState.preferences.isPowerOn
@@ -525,8 +509,6 @@ private fun LedDmxApp(
                                 onSelectBeatPalette = viewModel::selectBeatPalette,
                                 onBeatReactivityChange = viewModel::onBeatReactivityChange,
                                 onBeatReactivityChangeFinished = viewModel::onBeatReactivityChangeFinished,
-                                onOpenNotificationAccess = openNotificationListenerSettings,
-                                onToggleNowPlayingSync = viewModel::setNowPlayingSyncEnabled,
                                 bottomBarClearance = bottomBarClearance,
                             )
 

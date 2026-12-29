@@ -30,8 +30,6 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MicOff
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RadioButtonChecked
@@ -43,8 +41,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -70,7 +66,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.kushaagra.leddmx.data.BeatPalette
-import com.kushaagra.leddmx.data.NowPlayingTrack
 import com.kushaagra.leddmx.data.RgbColor
 import com.kushaagra.leddmx.data.StripMicEqMode
 import com.kushaagra.leddmx.data.SyncSource
@@ -110,8 +105,6 @@ fun SyncScreen(
     onSelectBeatPalette: (BeatPalette) -> Unit,
     onBeatReactivityChange: (Int) -> Unit,
     onBeatReactivityChangeFinished: (Int) -> Unit,
-    onOpenNotificationAccess: () -> Unit,
-    onToggleNowPlayingSync: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     bottomBarClearance: Dp = 0.dp,
     isActivePage: Boolean = true,
@@ -131,7 +124,7 @@ fun SyncScreen(
             SyncHeader(activeSource = syncState.activeSource)
         }
 
-        // M3 Expressive 3-way segmented selector
+        // M3 Expressive 2-way segmented selector
         item(key = "segmented_tabs") {
             ExpressiveSegmentedRow(
                 items = SyncTab.entries,
@@ -238,31 +231,6 @@ fun SyncScreen(
                     )
                 }
             }
-
-            SyncTab.NOW_PLAYING -> {
-                if (!syncState.isNotificationAccessGranted) {
-                    item(key = "notification_access_card") {
-                        NotificationAccessCard(
-                            onOpenNotificationAccess = onOpenNotificationAccess,
-                        )
-                    }
-                }
-
-                item(key = "now_playing_card") {
-                    NowPlayingMediaCard(
-                        track = syncState.nowPlayingTrack,
-                        isNotificationAccessGranted = syncState.isNotificationAccessGranted,
-                        isSyncEnabled = syncState.activeSource == SyncSource.NOW_PLAYING,
-                        onToggleSync = { enabled ->
-                            if (enabled && !syncState.isNotificationAccessGranted) {
-                                onOpenNotificationAccess()
-                            } else {
-                                onToggleNowPlayingSync(enabled)
-                            }
-                        },
-                    )
-                }
-            }
         }
     }
 }
@@ -275,7 +243,6 @@ private fun SyncHeader(
     val badgeLabel = when (activeSource) {
         SyncSource.STRIP_MIC -> "Strip Mic"
         SyncSource.PHONE_MIC -> "Phone Beat"
-        SyncSource.NOW_PLAYING -> "Now Playing"
         SyncSource.NONE -> null
     }
 
@@ -1048,268 +1015,6 @@ private fun BeatPaletteGrid(
 }
 
 @Composable
-private fun NotificationAccessCard(
-    onOpenNotificationAccess: () -> Unit,
-) {
-    val haptics = rememberAppHaptics()
-
-    ExpressiveSectionCard(
-        containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            Surface(
-                modifier = Modifier.size(40.dp),
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primaryContainer,
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Rounded.NotificationsActive,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = "Notification Access Required",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = "Read media metadata & artwork locally",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-
-        Text(
-            text = "Grant Android Notification Access so LEDDMX can read the active track title and album art palette from Spotify, YouTube Music, or other media players on your device.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-
-        Button(
-            onClick = {
-                haptics.tap()
-                onOpenNotificationAccess()
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp),
-            shape = CircleShape,
-        ) {
-            Text(
-                text = "Open Notification Access",
-                style = MaterialTheme.typography.labelLarge,
-            )
-        }
-    }
-}
-
-@Composable
-private fun NowPlayingMediaCard(
-    track: NowPlayingTrack?,
-    isNotificationAccessGranted: Boolean,
-    isSyncEnabled: Boolean,
-    onToggleSync: (Boolean) -> Unit,
-) {
-    val haptics = rememberAppHaptics()
-    val extended = LedDmxThemeTokens.extendedColors
-    val extractedColors = remember(track?.extractedColors) {
-        val raw = track?.extractedColors.orEmpty().map { Color(it.toArgbInt()) }
-        when (raw.size) {
-            0 -> null
-            1 -> listOf(raw[0], raw[0].copy(alpha = 0.72f))
-            else -> raw
-        }
-    }
-    val extractedLinearBrush = remember(extractedColors) {
-        extractedColors?.let { Brush.linearGradient(it) }
-    }
-    val extractedHorizontalBrush = remember(extractedColors) {
-        extractedColors?.let { Brush.horizontalGradient(it) }
-    }
-    val surfaceHighest = MaterialTheme.colorScheme.surfaceContainerHighest
-    val surfaceHigh = MaterialTheme.colorScheme.surfaceContainerHigh
-    val fallbackBrush = remember(surfaceHighest, surfaceHigh) {
-        Brush.horizontalGradient(
-            listOf(surfaceHighest, surfaceHigh, surfaceHighest),
-        )
-    }
-
-    ExpressiveSectionCard(verticalSpacing = 14.dp) {
-        // Track info row
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Surface(
-                modifier = Modifier.size(48.dp),
-                shape = RoundedCornerShape(14.dp),
-                color = if (track != null && extractedLinearBrush != null) {
-                    Color.Transparent
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainerHighest
-                },
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .then(
-                            if (extractedLinearBrush != null) {
-                                Modifier.background(extractedLinearBrush)
-                            } else {
-                                Modifier
-                            },
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.MusicNote,
-                        contentDescription = null,
-                        tint = if (extractedLinearBrush != null) {
-                            Color(0xFF100E08).copy(alpha = 0.85f)
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-            }
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Text(
-                    text = track?.title?.takeIf { it.isNotBlank() } ?: "Nothing playing",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = if (track != null) {
-                        track.artist.ifBlank { track.packageName }
-                    } else {
-                        "Play music in Spotify, YouTube Music, or any media app"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-
-            if (track != null) {
-                Surface(
-                    shape = CircleShape,
-                    color = if (track.isPlaying) {
-                        extended.bleOnlineContainer
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerHighest
-                    },
-                ) {
-                    Text(
-                        text = if (track.isPlaying) "Playing" else "Paused",
-                        style = LedExpressiveStyles.badgeCondensed,
-                        color = if (track.isPlaying) {
-                            extended.onBleOnlineContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    )
-                }
-            }
-        }
-
-        // Extracted Strip Gradient bar (56.dp)
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                text = "Extracted Strip Gradient",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(extractedHorizontalBrush ?: fallbackBrush),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (extractedHorizontalBrush == null) {
-                    Text(
-                        text = "Artwork colors appear here",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-
-        // Ambient Color Sync toggle row
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                Text(
-                    text = "Ambient Color Sync",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = if (isNotificationAccessGranted) {
-                        "Sync strip color automatically from album art"
-                    } else {
-                        "Requires Notification Access above"
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            Spacer(modifier = Modifier.width(12.dp))
-
-            Switch(
-                checked = isSyncEnabled,
-                onCheckedChange = { next ->
-                    haptics.tap()
-                    onToggleSync(next)
-                },
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .semantics {
-                        contentDescription = "Toggle Ambient Color Sync"
-                    },
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                    uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    uncheckedBorderColor = MaterialTheme.colorScheme.outline,
-                ),
-            )
-        }
-    }
-}
-
-@Composable
 private fun PercentSliderCard(
     title: String,
     subtitle: String,
@@ -1402,8 +1107,6 @@ private fun SyncScreenStripMicPreview() {
                 isBeatActive = false,
                 micSampleRateHz = 0,
                 micError = null,
-                nowPlayingTrack = null,
-                isNotificationAccessGranted = false,
             ),
             stripMicEqMode = StripMicEqMode.CLASSIC_BARS,
             stripMicSensitivity = 72,
@@ -1423,8 +1126,6 @@ private fun SyncScreenStripMicPreview() {
             onSelectBeatPalette = {},
             onBeatReactivityChange = {},
             onBeatReactivityChangeFinished = {},
-            onOpenNotificationAccess = {},
-            onToggleNowPlayingSync = {},
         )
     }
 }
@@ -1448,8 +1149,6 @@ private fun SyncScreenPhoneBeatPreview() {
                 isBeatActive = true,
                 micSampleRateHz = 44100,
                 micError = null,
-                nowPlayingTrack = null,
-                isNotificationAccessGranted = true,
             ),
             stripMicEqMode = StripMicEqMode.CLASSIC_BARS,
             stripMicSensitivity = 72,
@@ -1469,8 +1168,6 @@ private fun SyncScreenPhoneBeatPreview() {
             onSelectBeatPalette = {},
             onBeatReactivityChange = {},
             onBeatReactivityChangeFinished = {},
-            onOpenNotificationAccess = {},
-            onToggleNowPlayingSync = {},
         )
     }
 }

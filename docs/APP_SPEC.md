@@ -38,5 +38,4 @@ replacing the unstable stock `LED LAMP` app.
     1. **Strip Mic (Hardware EQ):** Cleanly labeled modes `1..4` (`0x0B`) + Sensitivity slider (`0x0C`).
     2. **Phone Mic Beat Sync:** `AudioRecord` PCM + Kotlin Radix-2 FFT running in a `connectedDevice|microphone`
        Foreground Service, streaming coalesced RGB frames at ~20 Hz.
-    3. **Now Playing Ambient Sync:** `NotificationListenerService` + Palette API matching active media artwork.
 - **Quick Settings Tile (`TileService`):** One-tap strip power toggle from the Android shade.

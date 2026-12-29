@@ -18,7 +18,7 @@
 <p align="center">
   <img src="docs/screenshots/color_studio.png" width="23%" alt="Color Studio" />
   <img src="docs/screenshots/modes.png" width="23%" alt="Modes Browser" />
-  <img src="docs/screenshots/sync.png" width="23%" alt="Audio & Media Sync" />
+  <img src="docs/screenshots/sync.png" width="23%" alt="Audio Sync" />
   <img src="docs/screenshots/schedules.png" width="23%" alt="Schedules & Sleep" />
 </p>
 
@@ -30,10 +30,9 @@ The stock `LED LAMP` app for `LEDDMX-03` controllers drops BLE connections, floo
 
 - **Color Studio:** HSV color wheel with live hex/RGB readout, collapsible White Kelvin (`2700K–6500K`), hardware-safe Brightness (`1–100%`), custom swatches, and Room-backed editable Quick Scenes (solid RGB, Kelvin, or DMX modes).
 - **211 Built-in DMX Modes:** Searchable, categorized catalog (`AUTO` + modes `1–210`) with persistent favorites, floating `Pause / Tune` dock, and verified `0x06` pause/resume polarity.
-- **Audio & Media Sync:**
+- **Audio Sync:**
   - *Strip Mic:* Onboard hardware microphone EQ modes `1–4` (`0x0B`) and sensitivity (`0x0C`).
   - *Phone Beat:* On-device 1024-point Radix-2 FFT beat detector with RMS noise gate running in a Foreground Service.
-  - *Now Playing:* Extracts dominant colors from active media artwork via AndroidX Palette.
 - **Hardware Schedules & Sleep Fade-Out:** Up to 16 on-strip weekly timers (`0x8B` + `0x10` RTC sync), alarm-mirrored execution alerts, and custom `1–180m` smooth dim-to-off sleep fades that restore `100%` brightness on next wake.
 - **System Integration & Diagnostics:** Android Quick Settings tile, 4 Material 3 Expressive themes (2 OLED dark, 2 light), pixel/RGB-order Calibration Wizard (`1–1024` px, 12 channel orders), and a Raw Hex Console.
 
@@ -58,7 +57,6 @@ Download the latest signed APK from [**Releases**](https://github.com/kushaagras
 | `BLUETOOTH_SCAN` (`neverForLocation`) & `BLUETOOTH_CONNECT` | First launch | Discover and control `LEDDMX-03` strips — **Location is never requested** |
 | `RECORD_AUDIO` | Opt-in (Phone Beat tab) | Local on-device FFT audio analysis; audio never leaves the device |
 | `POST_NOTIFICATIONS` / `SCHEDULE_EXACT_ALARM` | Opt-in (Schedule Alerts) | Notify when a hardware schedule fires while the app is closed |
-| Notification Access | Opt-in (Now Playing tab) | Read active media artwork for Ambient Color Sync |
 
 ## Build From Source
 

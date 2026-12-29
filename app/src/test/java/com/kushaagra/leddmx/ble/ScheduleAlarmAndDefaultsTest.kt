@@ -12,6 +12,8 @@ import com.kushaagra.leddmx.data.ScheduleItem
 import com.kushaagra.leddmx.data.SleepDuration
 import com.kushaagra.leddmx.data.StripMicEqMode
 import com.kushaagra.leddmx.data.StripPreferences
+import com.kushaagra.leddmx.data.SyncSource
+import com.kushaagra.leddmx.data.SyncTab
 import com.kushaagra.leddmx.data.TimerAction
 import com.kushaagra.leddmx.data.WeekdayMask
 import com.kushaagra.leddmx.service.ScheduleAlarmScheduler
@@ -111,7 +113,12 @@ class ScheduleAlarmAndDefaultsTest {
         assertEquals(BeatPalette.PASTEL_GOLD, BeatPalette.fromId("unknown"))
 
         assertEquals(ActiveLightSource.STRIP_MIC, ActiveLightSource.fromId("strip_mic"))
+        assertEquals(ActiveLightSource.SOLID_COLOR, ActiveLightSource.fromId("now_playing"))
+        assertEquals(ActiveLightSource.SOLID_COLOR, ActiveLightSource.fromId(null))
         assertEquals(ActiveLightSource.SOLID_COLOR, ActiveLightSource.fromId("unknown"))
+
+        assertEquals(listOf(SyncTab.STRIP_MIC, SyncTab.PHONE_BEAT), SyncTab.entries)
+        assertEquals(listOf(SyncSource.NONE, SyncSource.STRIP_MIC, SyncSource.PHONE_MIC), SyncSource.entries)
 
         assertEquals(SceneTargetType.DMX_MODE, SceneTargetType.fromId("dmx_mode"))
         assertEquals(SceneTargetType.SOLID_RGB, SceneTargetType.fromId("unknown"))

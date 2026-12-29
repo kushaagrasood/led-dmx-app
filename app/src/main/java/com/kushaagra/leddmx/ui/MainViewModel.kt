@@ -226,10 +226,6 @@ class MainViewModel(
         localState.update { it.copy(hasPostNotificationsPermission = granted) }
     }
 
-    fun refreshNotificationAccessState() {
-        repository.refreshNotificationAccessState()
-    }
-
     fun refreshExactAlarmPermissionState() {
         repository.refreshExactAlarmPermissionState()
     }
@@ -472,7 +468,7 @@ class MainViewModel(
         repository.setScheduleAlertsEnabled(enabled)
     }
 
-    // Audio & Media Sync actions (T-17: single controller onboard mic ch 0x00)
+    // Audio Sync actions (T-17: single controller onboard mic ch 0x00)
     fun selectSyncTab(tab: SyncTab) {
         localState.update { it.copy(selectedSyncTab = tab) }
     }
@@ -515,10 +511,6 @@ class MainViewModel(
 
     fun onBeatReactivityChangeFinished(reactivity: Int) {
         repository.setBeatReactivity(reactivity.coerceIn(0, 100), persist = true)
-    }
-
-    fun setNowPlayingSyncEnabled(enabled: Boolean) {
-        repository.setNowPlayingSyncEnabled(enabled)
     }
 
     fun setColorScheme(scheme: AppColorScheme) {

@@ -14,7 +14,6 @@ import com.kushaagra.leddmx.data.MAX_HARDWARE_SCHEDULES
 import com.kushaagra.leddmx.data.MAX_SLEEP_MINUTES
 import com.kushaagra.leddmx.data.MIN_SLEEP_MINUTES
 import com.kushaagra.leddmx.data.ModeCatalog
-import com.kushaagra.leddmx.data.NowPlayingTrack
 import com.kushaagra.leddmx.data.QuickScene
 import com.kushaagra.leddmx.data.RgbColor
 import com.kushaagra.leddmx.data.RgbOrder
@@ -28,7 +27,6 @@ import com.kushaagra.leddmx.data.StripPreferences
 import com.kushaagra.leddmx.data.StripPreferencesStore
 import com.kushaagra.leddmx.data.StripState
 import com.kushaagra.leddmx.data.SyncSource
-import com.kushaagra.leddmx.data.SyncState
 import com.kushaagra.leddmx.data.WeekdayMask
 import com.kushaagra.leddmx.data.db.FavoriteModeEntity
 import com.kushaagra.leddmx.data.db.LedDmxDatabase
@@ -38,7 +36,6 @@ import com.kushaagra.leddmx.engine.BeatColorAnalyzer
 import com.kushaagra.leddmx.engine.hasSignificantColorDelta
 import com.kushaagra.leddmx.service.AppForegroundTracker
 import com.kushaagra.leddmx.service.LedControlService
-import com.kushaagra.leddmx.service.NowPlayingListenerService
 import com.kushaagra.leddmx.service.ScheduleAlarmScheduler
 import java.time.LocalDateTime
 import kotlinx.coroutines.CoroutineScope
@@ -187,9 +184,6 @@ class LedRepository private constructor(context: Context) {
     private val _state = MutableStateFlow(
         StripState(
             canScheduleExactAlarms = ScheduleAlarmScheduler.canScheduleExactAlarms(appContext),
-            syncState = SyncState(
-                isNotificationAccessGranted = NowPlayingListenerService.isNotificationAccessGranted(appContext)
-            )
         )
     )
     val state: StateFlow<StripState> = _state.asStateFlow()
@@ -999,99 +993,6 @@ class LedRepository private constructor(context: Context) {
         }
     }
 
-    fun setNowPlayingSyncEnabled(enabled: Boolean) {
-        if (!enabled) {
-            lastStreamedColor = null
-            commandQueue.clearPendingStream()
-            _state.update { current ->
-                if (current.syncState.activeSource == SyncSource.NOW_PLAYING) {
-                    current.copy(
-                        syncState = current.syncState.copy(activeSource = SyncSource.NONE)
-                    )
-                } else {
-                    current
-                }
-            }
-            return
-        }
-
-        synchronized(beatAnalyzerLock) { beatAnalyzer.reset() }
-        lastStreamedColor = null
-        commandQueue.clearPendingStream()
-
-        val accessGranted = NowPlayingListenerService.isNotificationAccessGranted(appContext)
-        val currentPrefs = _state.value.preferences
-        val wasOff = !currentPrefs.isPowerOn
-        val shouldRestore100 = wasOff && currentPrefs.restoreFullBrightnessOnPowerOn
-        _state.update { current ->
-            current.copy(
-                preferences = current.preferences.copy(
-                    isPowerOn = if (wasOff) true else current.preferences.isPowerOn,
-                    brightness = if (shouldRestore100) LedDmxProtocol.MAX_BRIGHTNESS else current.preferences.brightness,
-                    restoreFullBrightnessOnPowerOn = if (shouldRestore100) false else current.preferences.restoreFullBrightnessOnPowerOn,
-                    activeLightSource = ActiveLightSource.NOW_PLAYING,
-                ),
-                syncState = current.syncState.copy(
-                    activeSource = SyncSource.NOW_PLAYING,
-                    spectrumBands = ZERO_BANDS,
-                    bpm = 0,
-                    isBeatActive = false,
-                    micSampleRateHz = 0,
-                    micError = null,
-                    isNotificationAccessGranted = accessGranted,
-                ),
-            )
-        }
-        scope.launch {
-            if (shouldRestore100) {
-                preferencesStore.wakePowerOnWithFullBrightness()
-            } else if (wasOff) {
-                preferencesStore.setPowerOn(true)
-            }
-            preferencesStore.setActiveLightSource(ActiveLightSource.NOW_PLAYING)
-        }
-        if (wasOff) {
-            enqueuePowerOnFor("Now Playing Power ON", shouldRestore100)
-        }
-
-        val currentTrack = _state.value.syncState.nowPlayingTrack
-        val primary = currentTrack?.takeIf { it.isPlaying }?.primaryColor
-        if (primary != null && hasSignificantColorDelta(lastStreamedColor, primary, COLOR_DELTA_THRESHOLD)) {
-            lastStreamedColor = primary
-            enqueueStream(
-                bytes = LedDmxProtocol.staticRgb(primary),
-                label = "Now Playing ${primary.toHex()}",
-            )
-        }
-    }
-
-    fun refreshNotificationAccessState() {
-        val granted = NowPlayingListenerService.isNotificationAccessGranted(appContext)
-        _state.update { current ->
-            current.copy(syncState = current.syncState.copy(isNotificationAccessGranted = granted))
-        }
-    }
-
-    internal fun onNowPlayingTrackUpdated(track: NowPlayingTrack?) {
-        _state.update { current ->
-            current.copy(syncState = current.syncState.copy(nowPlayingTrack = track))
-        }
-        val snapshot = _state.value
-        if (snapshot.syncState.activeSource == SyncSource.NOW_PLAYING &&
-            track?.isPlaying == true &&
-            snapshot.preferences.isPowerOn
-        ) {
-            val primary = track.primaryColor ?: return
-            if (hasSignificantColorDelta(lastStreamedColor, primary, COLOR_DELTA_THRESHOLD)) {
-                lastStreamedColor = primary
-                enqueueStream(
-                    bytes = LedDmxProtocol.staticRgb(primary),
-                    label = "Now Playing ${primary.toHex()}",
-                )
-            }
-        }
-    }
-
     internal fun onPhoneMicStarted(sampleRateHz: Int) {
         _state.update { current ->
             current.copy(
@@ -1328,7 +1229,7 @@ class LedRepository private constructor(context: Context) {
     private fun stopActiveSoftwareSync(resetStripMic: Boolean) {
         val currentSource = _state.value.syncState.activeSource
         val shouldReset = when (currentSource) {
-            SyncSource.PHONE_MIC, SyncSource.NOW_PLAYING -> true
+            SyncSource.PHONE_MIC -> true
             SyncSource.STRIP_MIC -> resetStripMic
             SyncSource.NONE -> false
         }

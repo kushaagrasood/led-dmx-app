@@ -98,8 +98,7 @@ enum class ActiveLightSource(val id: String) {
     SOLID_COLOR("solid_color"),
     DMX_MODE("dmx_mode"),
     STRIP_MIC("strip_mic"),
-    PHONE_MIC("phone_mic"),
-    NOW_PLAYING("now_playing");
+    PHONE_MIC("phone_mic");
 
     companion object {
         fun fromId(id: String?): ActiveLightSource =
@@ -237,14 +236,12 @@ data class SleepTimerState(
 enum class SyncTab(val label: String) {
     STRIP_MIC("Strip Mic"),
     PHONE_BEAT("Phone Beat"),
-    NOW_PLAYING("Now Playing"),
 }
 
 enum class SyncSource {
     NONE,
     STRIP_MIC,
     PHONE_MIC,
-    NOW_PLAYING,
 }
 
 enum class StripMicEqMode(
@@ -312,16 +309,6 @@ enum class BeatPalette(
 }
 
 @Immutable
-data class NowPlayingTrack(
-    val title: String,
-    val artist: String,
-    val packageName: String = "",
-    val isPlaying: Boolean = false,
-    val extractedColors: List<RgbColor> = emptyList(),
-    val primaryColor: RgbColor? = null,
-)
-
-@Immutable
 data class SyncState(
     val activeSource: SyncSource = SyncSource.NONE,
     val spectrumBands: List<Float> = List(8) { 0f },
@@ -329,8 +316,6 @@ data class SyncState(
     val isBeatActive: Boolean = false,
     val micSampleRateHz: Int = 0,
     val micError: String? = null,
-    val nowPlayingTrack: NowPlayingTrack? = null,
-    val isNotificationAccessGranted: Boolean = false,
 )
 
 @Immutable

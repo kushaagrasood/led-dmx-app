@@ -2,7 +2,7 @@
 
 > Source of Truth: Google Stitch project **RGBIC Neon Controller App** (`projects/7199432649473069586`)  
 > Design System Asset: **LEDDMX-03 — Design System** (`assets/canvas_node_node_6537514038062965655`)  
-> Screens: **Color Studio**, **Modes Browser**, **Audio & Media Sync**, **Schedules & Sleep**
+> Screens: **Color Studio**, **Modes Browser**, **Audio Sync**, **Schedules & Sleep**
 
 ---
 
@@ -188,11 +188,10 @@
    - Search field (`RoundedCornerShape(12.dp)`), horizontal category filter chips (`Favorites`, `Chase`, `Breathing`, `Rainbow`, `Strobe`).
    - 2-column grid of interactive mode cards (`RoundedCornerShape(16.dp)`, `12.dp` padding, `64.dp` top gradient preview strip, title + star favorite toggle).
    - Sticky bottom dock: Speed slider, Brightness slider, Direction toggle (`swap_horiz`), Play/Pause button.
-3. **Audio & Media Sync (Milestone 3):**
-   - 3-way segmented selector (`Strip Mic`, `Phone Beat`, `Now Playing`).
+3. **Audio Sync (Milestone 3):**
+   - 2-way segmented selector (`Strip Mic`, `Phone Beat`).
    - Strip Mic: 4 EQ cards (`Classic Bars`, `Center Pulse`, `Spectrum Flow`, `Bass Flash`) + Mic Sensitivity slider (`0..100%`).
    - Phone Beat: Live Input visualizer + BPM readout (`tabular-nums`) + Beat Palette + Reactivity slider.
-   - Now Playing: Media artwork card + Extracted Strip Gradient preview + Ambient Color Sync toggle.
 4. **Schedules & Sleep (Milestone 2):**
    - Sleep Fade-Out card (`15m`, `30m`, `60m` pills, `Smooth dim-to-off`).
    - Weekly Schedules header + `Add` button + list of schedule action cards (`08:30` `headline-md`, mode/kelvin subtitle, M–S day pills, enable toggle).
